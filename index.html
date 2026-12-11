@@ -211,6 +211,13 @@ table.t .n{text-align:right;white-space:nowrap}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d2533;border:1px solid var(--border);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;z-index:95;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw}
 .toast.on{opacity:1}
 .foot{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 8px}
+#cfm{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+#cfm[hidden]{display:none}
+#cfm .box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#cfm h3{margin:0 0 8px;font-size:17px}#cfm p{margin:0 0 18px;color:var(--muted);font-size:14px}
+#cfm .row{display:flex;gap:10px;justify-content:flex-end}
+#cfm button{height:42px;padding:0 18px;border-radius:12px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-weight:700;font-size:15px}
+#cfm button.yes{background:#1f9d55;border-color:#1f9d55;color:#fff}
 </style>
 </head>
 <body>
@@ -459,6 +466,11 @@ function state(r){if(r.status==='bezahlt')return'paid';const n=days(r.due);if(n!
 function dueBadge(r){if(r.status==='bezahlt')return`<span class="badge g">bezahlt ${esc(r.paidAt?fd(r.paidAt):'')}</span>`;const n=days(r.due);if(n===null)return'<span class="badge n">ohne Datum</span>';
   if(n<0)return`<span class="badge r">${-n} Tag${n===-1?'':'e'} überfällig</span>`;if(n===0)return'<span class="badge o">heute fällig</span>';return`<span class="badge ${n<=7?'o':'g'}">in ${n} Tag${n===1?'':'en'}</span>`}
 function fristBadge(r){if(!r.stufe||!r.frist||r.status==='bezahlt')return'';const n=days(r.frist);return n<0?`<span class="badge r">Frist ${-n} T. vorbei</span>`:n===0?'<span class="badge r">Frist heute</span>':`<span class="badge o">Frist in ${n} T.</span>`}
+function askConfirm(title,text,yes){return new Promise(res=>{let m=$('#cfm');if(!m){m=document.createElement('div');m.id='cfm';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');document.body.appendChild(m)}
+  m.innerHTML=`<div class="box"><h3></h3><p></p><div class="row"><button type="button" class="no">Abbrechen</button><button type="button" class="yes"></button></div></div>`;
+  m.querySelector('h3').textContent=title;m.querySelector('p').textContent=text;m.querySelector('.yes').textContent=yes;m.hidden=false;
+  const done=v=>{m.hidden=true;document.removeEventListener('keydown',k);res(v)},k=e=>{if(e.key==='Escape')done(false)};document.addEventListener('keydown',k);
+  m.querySelector('.no').onclick=()=>done(false);m.querySelector('.yes').onclick=()=>done(true);m.onclick=e=>{if(e.target===m)done(false)};setTimeout(()=>m.querySelector('.yes').focus(),30)})}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),3200)}
 const slug=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[:]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40);
 const fileName=r=>`${r.dat||iso(new Date())}_${slug(r.kred)||'Rechnung'}${r.nr?'_Rg'+slug(r.nr):''}_CHF${Number(r.betrag||0).toFixed(2)}.pdf`;
@@ -537,7 +549,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   if(a==='mark'){r.mark=((r.mark||0)+1)%5;b.dataset.c=r.mark;persistSoon()}
   else if(a==='open'){if(r.docs.length===1)openDoc(r.docs[0]);else openDetail(r.id)}
   else if(a==='attach'){attachId=r.id;$('#attachF').click()}
-  else if(a==='pay'){r.status='bezahlt';r.paidAt=iso(new Date());render();await persist('Als bezahlt markiert: '+r.kred)}
+  else if(a==='pay'){if(!(await askConfirm('Als bezahlt markieren?',`${r.kred} · CHF ${chf(r.betrag)} wird zu «Bezahlte» verschoben.`,'Ja, bezahlt')))return;r.status='bezahlt';r.paidAt=iso(new Date());render();await persist('Als bezahlt markiert: '+r.kred)}
   else if(a==='unpay'){r.status='offen';delete r.paidAt;render();await persist('Wieder offen: '+r.kred)}
   else if(a==='edit'){openDetail(r.id)}
   else if(a==='del'){if(b.dataset.sure){D.rechnungen=D.rechnungen.filter(x=>x!==r);render();await persist('Gelöscht. Das PDF bleibt in SharePoint.')}else{b.dataset.sure=1;b.textContent='?';toast('Nochmals ✕ drücken zum Löschen');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='✕'}},3000)}}
@@ -586,7 +598,7 @@ function openDetail(id){
   box.querySelectorAll('[data-doc]').forEach(b=>b.addEventListener('click',()=>openDoc(r.docs[b.dataset.doc])));
   box.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('Kopiert')}catch(e){toast('Kopieren nicht möglich')}}));
   box.querySelector('#edF').addEventListener('submit',async e=>{e.preventDefault();Object.assign(r,{kred:$('#eKred').value.trim()||r.kred,betrag:num($('#eBetrag').value),nr:$('#eNr').value.trim(),betreff:$('#eBetreff').value.trim(),dat:$('#eDat').value,due:$('#eDue').value,stufe:+$('#eStufe').value,frist:$('#eFrist').value,kat:$('#eKat').value,obj:$('#eObj').value.trim(),iban:$('#eIban').value.trim(),ref:$('#eRef').value.trim(),bem:$('#eBem').value.trim()});closeSheet($('#det'));render();await persist('Gespeichert')});
-  box.querySelector('#ePay')?.addEventListener('click',async()=>{r.status='bezahlt';r.paidAt=iso(new Date());closeSheet($('#det'));render();await persist('Als bezahlt markiert')});
+  box.querySelector('#ePay')?.addEventListener('click',async()=>{if(!(await askConfirm('Als bezahlt markieren?',`${r.kred} · CHF ${chf(r.betrag)} wird zu «Bezahlte» verschoben.`,'Ja, bezahlt')))return;r.status='bezahlt';r.paidAt=iso(new Date());closeSheet($('#det'));render();await persist('Als bezahlt markiert')});
   box.querySelector('#eUnpay')?.addEventListener('click',async()=>{r.status='offen';delete r.paidAt;closeSheet($('#det'));render();await persist('Wieder offen')});
   box.querySelector('#eAtt').addEventListener('click',()=>{attachId=r.id;closeSheet($('#det'));$('#attachF').click()});
 }
