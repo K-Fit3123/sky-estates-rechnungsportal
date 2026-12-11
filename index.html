@@ -399,7 +399,7 @@ const ms={app:null,acc:null,drive:null,
 const store={mode:'local',token:null,
  async init(){
   if(CFG.clientId&&CFG.tenant&&window.msal)this.mode='ms';
-  else{try{const r=await fetch('api/status',{cache:'no-store'});if(r.ok&&(r.headers.get('content-type')||'').includes('json')){const s=await r.json();if(s.ok){this.cfg=s;this.mode=s.sharepoint?'cloud':'server'}}}catch(e){}}
+  else{try{const r=await fetch('api/status',{cache:'no-store'});if(r.ok&&(r.headers.get('content-type')||'').includes('json')){const s=await r.json();if(s.ok){this.cfg=s;this.mode=(s.sharepoint||s.storage==='netlify')?'cloud':'server'}}}catch(e){}}
   this.token=ls.get(TKEY);
   const client=this.mode==='local'||this.mode==='ms';
   const valid=this.token&&(client?String(this.token).startsWith('local.')&&+String(this.token).split('.')[1]>Date.now():!String(this.token).startsWith('local.'));
@@ -410,6 +410,7 @@ const store={mode:'local',token:null,
   if(r.status===401){await askLogin();return this.api(path,opt)}
   if(!r.ok){let m='Fehler '+r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}return r},
  get online(){return this.mode==='cloud'||this.mode==='ms'},
+ get where(){return this.mode==='ms'||this.cfg?.sharepoint?'SharePoint › Finanzen › Intern › Sky Estates AG':'Netlify (zentral, bis SharePoint verbunden ist)'},
  async load(){if(this.mode==='cloud'){const j=await(await this.api('data')).json();return j.data}
   if(this.mode==='ms'){const r=await ms.g(`${await ms.url('_Portal/daten.json')}:/content`);if(r.status===404)return null;if(!r.ok)throw new Error('Daten nicht lesbar ('+r.status+')');return await r.json()}
   return ls.get(LKEY)},
@@ -555,7 +556,7 @@ function renderHome(){
   $('#urgent').innerHTML=urg.length?urg.map(r=>`<button class="urow" data-id="${esc(r.id)}" data-a="edit"><b>${esc(r.kred)}</b><span class="a">${esc(chf(r.betrag))}</span><span>${dueBadge(r)} ${r.stufe?`<span class="badge r">${STUFE[r.stufe]}</span>`:''} ${fristBadge(r)}</span><span class="note">${esc(fd(r.due))}</span></button>`).join(''):'<div class="empty">Nichts Dringendes.</div>';
   const now=new Date(),pm=new Date(now.getFullYear(),now.getMonth()-1,1),pk=`${pm.getFullYear()}-${String(pm.getMonth()+1).padStart(2,'0')}`,has=(D.konto.auszuege||[]).some(a=>a.monat===pk);
   $('#homeKonto').innerHTML=`<div class="note">${esc(D.konto.name||'AEK Konto')}</div><div style="font-size:28px;font-weight:900;white-space:nowrap">${l?'CHF '+esc(chf(l.saldo)):'–'}</div><div class="note">${l?'Stand '+esc(fd(l.datum)):'Noch kein Kontostand notiert'}</div><div style="margin-top:10px"><span class="badge ${has?'g':'r'}">Auszug ${esc(MON[pm.getMonth()])} ${pm.getFullYear()}: ${has?'abgelegt':'fehlt'}</span></div>`;
-  $('#dOrt').textContent=store.online?'SharePoint › Finanzen › Intern › Sky Estates AG':'Vorschau: nur in diesem Browser. Live: SharePoint › Finanzen › Intern › Sky Estates AG';
+  $('#dOrt').textContent=store.online?store.where:'Vorschau: nur in diesem Browser. Live: SharePoint › Finanzen › Intern › Sky Estates AG';
   $('#dStand').textContent=`${nR(R.length)}, ${(D.konto.saldi||[]).length} Kontostände, ${(D.konto.auszuege||[]).length} Kontoauszüge${D.updated?' · zuletzt gespeichert '+new Date(D.updated).toLocaleString('de-CH'):''}`;
 }
 
@@ -671,7 +672,7 @@ $('#erfF').addEventListener('submit',async e=>{
     const docs=[];
     if(pages.length){const blob=await buildPdf(f);if(blob.size>4.3e6&&store.mode==='cloud')throw new Error('PDF ist grösser als 4 MB. Bitte weniger Seiten oder kleinere Fotos.');prog(.7);docs.push(await store.upload(`Rechnungen/${(f.dat||iso(new Date())).slice(0,4)}/${fileName(f)}`,blob))}
     D.rechnungen.push({...f,id:'r'+Date.now().toString(36),status:'offen',created:new Date().toISOString(),docs});
-    prog(.9);await persist(docs.length?(store.online?'Gespeichert und in SharePoint abgelegt':'Gespeichert (Vorschau)'):'Gespeichert');prog(1);
+    prog(.9);await persist(docs.length?(store.online?(store.where.startsWith('SharePoint')?'Gespeichert und in SharePoint abgelegt':'Gespeichert und online abgelegt'):'Gespeichert (Vorschau)'):'Gespeichert');prog(1);
     resetErf();render();go('offen');
   }catch(err){toast(err.message)}finally{btn.disabled=false;setTimeout(()=>$('#erfProg').hidden=true,600)}
 });
@@ -739,10 +740,17 @@ function migrate(d){d.rechnungen=d.rechnungen||[];d.konto=d.konto||{name:'AEK Ba
   for(const r of d.rechnungen){const s=SEED.rechnungen.find(x=>x.id===r.id);if(s){for(const k of['betreff','frist','bem'])if(r[k]===undefined)r[k]=s[k];if(r.id==='seed-hunziker'&&r.due==='2026-12-14')r.due=s.due;}
     if(r.betreff===undefined)r.betreff=r.art||'';if(r.bem===undefined)r.bem=r.note||'';if(r.stufe===undefined)r.stufe=0;delete r.art;delete r.note}
   return d}
+// Einmalig: Daten und PDFs, die vorher nur in diesem Browser lagen, online übernehmen
+async function migrateLocal(old){const d=JSON.parse(JSON.stringify(old));let n=0;
+  const move=async p=>{const b=await idb('readonly',s=>s.get(p)).catch(()=>null);if(!b)return p;n++;return await store.upload(p,b)};
+  for(const r of d.rechnungen||[])if(Array.isArray(r.docs))for(let i=0;i<r.docs.length;i++)r.docs[i]=await move(r.docs[i]);
+  const ks=d.konto?.auszuege;if(ks&&typeof ks==='object')for(const k of Object.keys(ks)){const v=ks[k];if(typeof v==='string')ks[k]=await move(v);else if(v&&typeof v.path==='string')v.path=await move(v.path)}
+  await store.save(d);toast('Browserdaten übernommen'+(n?` (${n} PDF)`:''));return d}
 (async()=>{
   $('#sDat').value=iso(new Date());resetErf();
   await store.init();$('#login').hidden=true;$('#app').hidden=false;setSync('busy');
   try{D=await store.load()}catch(e){toast('Laden fehlgeschlagen: '+e.message)}
+  if(!D&&store.online){const old=ls.get(LKEY);if(old&&Array.isArray(old.rechnungen)){try{D=await migrateLocal(old)}catch(e){D=null;toast('Übernahme der Browserdaten fehlgeschlagen: '+e.message)}}}
   if(!D){D=JSON.parse(JSON.stringify(SEED));try{await store.save(D)}catch(e){}}
   D=migrate(D);setSync('ok');
   if(!store.online)$('#cfgBanner').innerHTML='<div class="banner">⚠️ Vorschau: Daten bleiben nur in diesem Browser. Sobald das Portal auf Netlify mit SharePoint verbunden ist, wird alles im Ordner Finanzen › Intern › Sky Estates AG gespeichert.</div>';

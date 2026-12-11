@@ -12,6 +12,7 @@
 //   SP_BASE_FOLDER    z.B. Intern/Sky Estates AG
 
 import crypto from 'node:crypto';
+import { getStore } from '@netlify/blobs';
 
 const env = (k, d = '') => (process.env[k] || d).trim();
 const BASE = () => env('SP_BASE_FOLDER', 'Intern/Sky Estates AG').replace(/^\/+|\/+$/g, '');
@@ -106,12 +107,35 @@ const relOf = item => {
   return (p.startsWith(BASE()) ? p.slice(BASE().length).replace(/^\//, '') + '/' : '') + item.name;
 };
 
+// ---------- Netlify-Speicher (solange SharePoint nicht verbunden ist) ----------
+// Daten und PDFs liegen zentral bei Netlify, damit PC und Handy dasselbe sehen.
+const blobs = () => getStore({ name: 'sky-portal', consistency: 'strong' });
+const nb = {
+  async readData() { return { data: (await blobs().get(DATA_PATH, { type: 'json' })) ?? null }; },
+  async writeData(data) { await blobs().setJSON(DATA_PATH, data); },
+  async upload(rel, buf) {
+    const path = safe(rel); if (!path || path.startsWith('_Portal/')) throw new Error('Ungültiger Pfad');
+    const st = blobs(); let p = path, i = 2;
+    while (await st.getMetadata(p)) p = path.replace(/(\.[^./]+)?$/, ` (${i++})$1`);
+    await st.set(p, buf, { metadata: { size: buf.length, modified: new Date().toISOString() } });
+    return { path: p, size: buf.length };
+  },
+  async file(rel) {
+    const path = safe(rel); if (path.startsWith('_Portal/')) return null;
+    return await blobs().get(path, { type: 'arrayBuffer' });
+  },
+  async list(rel) {
+    const pre = safe(rel); const { blobs: items } = await blobs().list({ prefix: pre ? pre + '/' : '' });
+    return items.filter(b => !b.key.startsWith('_Portal/')).map(b => ({ name: b.key.split('/').pop(), path: b.key, folder: false }));
+  }
+};
+
 // ---------- Router ----------
 export default async (req) => {
   const url = new URL(req.url);
   const action = url.pathname.replace(/^.*\/(api|functions\/api)\/?/, '').split('/')[0];
   try {
-    if (action === 'status') return json(200, { ok: true, sharepoint: spReady(), login: !!(env('APP_USER') && env('APP_PASSWORD')), folder: BASE() });
+    if (action === 'status') return json(200, { ok: true, sharepoint: spReady(), storage: spReady() ? 'sharepoint' : 'netlify', login: !!(env('APP_USER') && env('APP_PASSWORD')), folder: BASE() });
     if (action === 'login' && req.method === 'POST') {
       const { user, password } = await req.json().catch(() => ({}));
       await new Promise(r => setTimeout(r, 400));
@@ -119,7 +143,24 @@ export default async (req) => {
       return json(200, { token: makeToken() });
     }
     if (!checkToken(req)) return json(401, { error: 'Bitte neu anmelden' });
-    if (!spReady()) return json(503, { error: 'SharePoint ist noch nicht verbunden (Umgebungsvariablen fehlen).' });
+    if (!spReady()) {
+      if (action === 'data' && req.method === 'GET') return json(200, await nb.readData());
+      if (action === 'data' && req.method === 'PUT') { const body = await req.json(); if (!body || typeof body !== 'object') return json(400, { error: 'Ungültige Daten' }); await nb.writeData(body); return json(200, { ok: true }); }
+      if (action === 'upload' && req.method === 'POST') {
+        const { path, contentBase64 } = await req.json();
+        const buf = Buffer.from(String(contentBase64 || ''), 'base64');
+        if (!buf.length) return json(400, { error: 'Leere Datei' });
+        return json(200, await nb.upload(path, buf));
+      }
+      if (action === 'file' && req.method === 'GET') {
+        const ab = await nb.file(url.searchParams.get('path'));
+        if (!ab) return json(404, { error: 'Datei nicht gefunden' });
+        const name = safe(url.searchParams.get('path')).split('/').pop();
+        return new Response(ab, { status: 200, headers: { 'content-type': /\.pdf$/i.test(name) ? 'application/pdf' : 'application/octet-stream', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}`, 'cache-control': 'private, no-store' } });
+      }
+      if (action === 'list' && req.method === 'GET') return json(200, { items: await nb.list(url.searchParams.get('path') || '') });
+      return json(404, { error: 'Unbekannte Aktion' });
+    }
 
     if (action === 'data' && req.method === 'GET') return json(200, await readData());
     if (action === 'data' && req.method === 'PUT') { const body = await req.json(); if (!body || typeof body !== 'object') return json(400, { error: 'Ungültige Daten' }); await writeData(body); return json(200, { ok: true }); }
