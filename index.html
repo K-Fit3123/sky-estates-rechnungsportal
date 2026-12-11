@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sky Estates Rechnungsportal</title>
+<meta name="claude:search" content="Rechnungsportal einer Immobilienfirma im dunklen Stil mit Anmeldung: Tabelle offener Rechnungen mit Rechnungsdatum, Kreditor, Betrag, Betreff, Fälligkeit, Mahnstufe und Frist, Bemerkungen und Aktionen, auf dem Handy als Karten. Rechnungen per Kamera oder Drag and Drop erfassen mit QR-Rechnung-Erkennung, Bankkonto-Dashboard mit Kontostand und monatlichen Kontoauszügen, Ablage in SharePoint.">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sky Rechnungen">
+<style>
+/* VOICE: wie das K-FIT Rechnungsportal: schwarz, dicht, Werkzeug für die tägliche Buchhaltung
+   IDEA: das Kreditorenjournal: eine Zeile pro Rechnung, die sich mit jeder Mahnstufe röter färbt
+   PICTURE: die Tabelle selbst, darüber vier Kennzahlen; auf dem Handy dieselben Zeilen als Karten
+   COLOUR and TYPE: K-FIT Schwarz und Kartengrau, Akzent Sky-Estates-Blau aus dem Logo statt Violett; Systemschrift
+   LAYOUT: Kopf + Tabzeile wie K-FIT; ab 900px Tabelle, darunter Karten und Tableiste unten */
+:root{--bg:#000;--bg2:#07090d;--card:#12151c;--card2:#1a1f29;--text:#f3f6fa;--muted:#97a3b3;--border:#262d3a;
+--primary:#2f73c4;--primary-hi:#6aa8ff;--primary-dark:#093359;--primary-soft:#0f2238;--red:#ff6b6b;--red-bg:#3a1420;--orange:#ffb020;--orange-bg:#38290e;--green:#3ddc84;--green-bg:#123020;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+@media(min-width:900px){body{padding-bottom:40px}}
+h1,h2,h3{margin:0;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--primary-hi);outline-offset:2px}
+.wrap{max-width:1520px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+/* Anmeldung */
+#login{position:fixed;inset:0;background:#000;z-index:90;display:grid;place-items:center;padding:24px}
+#login[hidden]{display:none}
+#login form{display:grid;gap:12px;justify-items:center;width:min(320px,100%)}
+#login img{width:96px;filter:brightness(0) invert(1)}
+#login h1{font-size:15px;font-weight:800;letter-spacing:.18em;margin-bottom:6px}
+#login input{width:100%;height:46px;border-radius:12px;border:1px solid var(--border);background:var(--card2);text-align:center;font-size:16px}
+#login button{height:42px;padding:0 26px;border-radius:21px;border:0;background:var(--primary);color:#fff;font-weight:700;margin-top:4px}
+#login .err{color:var(--red);font-size:14px;min-height:20px}
+#login small{color:var(--muted);font-size:13px}
+.app[hidden]{display:none}
+/* Kopf wie K-FIT */
+header{position:sticky;top:0;z-index:30;background:#000;padding-top:env(safe-area-inset-top)}
+.hd{display:flex;align-items:center;gap:14px;height:56px;border-bottom:2px solid var(--primary)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:38px;filter:brightness(0) invert(1)}
+.brand .nm{font-weight:900;font-size:17px;letter-spacing:.04em;line-height:1}
+.brand .nm small{display:block;font-size:10px;letter-spacing:.2em;color:var(--muted);font-weight:700;margin-top:3px}
+.brand .sep{width:1px;height:24px;background:#3a4252}
+.brand .rp{font-size:14px;font-weight:800;letter-spacing:.14em}
+.hd .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:14px;background:var(--green-bg);color:var(--green);font-size:13px;font-weight:700;white-space:nowrap}
+.pill.warn{background:var(--orange-bg);color:var(--orange)}.pill.err{background:var(--red-bg);color:var(--red)}
+.stand{font-size:13px;color:var(--muted);white-space:nowrap}
+.outb{height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--border);background:var(--card2);font-size:13px;font-weight:700;white-space:nowrap}
+@media(max-width:899px){.brand .sep,.brand .rp,.stand,.outb span{display:none}.outb{width:36px;padding:0}.pill{font-size:12px;padding:0 10px}}
+nav.tabs{display:none;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border)}
+@media(min-width:900px){nav.tabs{display:flex}}
+nav.tabs button{flex:none;height:46px;padding:0 14px;border:0;background:none;color:#c9d1dc;font-size:14px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-bottom:3px solid transparent;display:flex;align-items:center;gap:8px}
+nav.tabs button svg{width:16px;height:16px;color:var(--primary-hi)}
+nav.tabs button[aria-current=page]{color:#fff;border-bottom-color:var(--primary)}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(8,10,14,.97);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+@media(min-width:900px){nav.bottom{display:none}}
+nav.bottom button{height:62px;display:grid;justify-items:center;align-content:center;gap:3px;font-size:11px;font-weight:700;border:0;background:none;color:var(--muted)}
+nav.bottom svg{width:23px;height:23px}
+nav.bottom button[aria-current=page]{color:#fff}nav.bottom button[aria-current=page] svg{color:var(--primary-hi)}
+nav.bottom .scan span.c{width:48px;height:34px;border-radius:17px;background:var(--primary);display:grid;place-items:center;color:#fff}
+nav.bottom .scan span.c svg{color:#fff!important}
+main section{display:none;padding:18px 0 10px}
+main section.on{display:block}
+.inner{max-width:1640px;margin:0 auto}
+.h{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.h h2{font-size:22px;font-weight:800;flex:1}
+.lead{color:var(--muted);font-size:14px;margin:-6px 0 14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px}
+.grid{display:grid;gap:12px}
+@media(min-width:900px){.g2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+/* Kennzahlen wie K-FIT */
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media(min-width:900px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
+.kpi{background:linear-gradient(180deg,#151a23,#0f1219);border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+.kpi small{display:block;font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.kpi b{display:block;font-size:clamp(17px,2.2vw,22px);font-weight:900;white-space:nowrap;margin-top:4px}
+.kpi.o b{color:var(--orange)}.kpi.r b{color:var(--red)}.kpi.m b{color:#ff8a5c}.kpi.g b{color:var(--green)}.kpi.b b{color:var(--primary-hi)}
+.kpi em{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:2px}
+/* Tabelle */
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:14px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.tools input[type=search]{flex:0 1 270px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--card);padding:0 12px;font-size:15px}
+.tools .hint{font-size:12px;color:var(--muted);flex:1 1 300px}
+@media(max-width:899px){.tools .hint{display:none}.tools input[type=search]{flex:1 1 200px}}
+.sbtn{height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--border);background:var(--card2);font-size:13px;font-weight:700;white-space:nowrap}
+.tw{overflow-x:auto}
+table.rg{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;min-width:1240px;table-layout:fixed}
+table.rg th{position:sticky;top:0;background:var(--bg2);text-align:left;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#c9d1dc;padding:10px 10px;border-bottom:1px solid #2a3550;white-space:nowrap}
+table.rg th button{border:0;background:none;padding:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
+table.rg th.n{text-align:right}
+table.rg td{padding:6px 5px;border-bottom:1px solid var(--border);vertical-align:middle}
+table.rg tr.m1 td{background:rgba(255,80,80,.07)}table.rg tr.m2 td{background:rgba(255,80,80,.14)}table.rg tr.m3 td{background:rgba(255,60,60,.24)}
+table.rg input,table.rg select{width:100%;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;padding:0 6px;font-size:14px}
+table.rg input:hover,table.rg select:hover{border-color:var(--border)}
+table.rg input:focus,table.rg select:focus{border-color:var(--primary);background:var(--card);outline:0}
+table.rg input[type=date]{color-scheme:dark}
+table.rg .kr input{font-weight:800}
+table.rg .am{display:flex;align-items:center;gap:4px}table.rg .am input{text-align:right;font-variant-numeric:tabular-nums}table.rg .am span{font-size:11px;color:var(--muted)}
+.fris{display:grid;gap:4px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:6px;white-space:nowrap}
+.badge.r{background:var(--red-bg);color:var(--red)}.badge.o{background:var(--orange-bg);color:var(--orange)}.badge.g{background:var(--green-bg);color:var(--green)}.badge.n{background:var(--card2);color:var(--muted)}
+.acts{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.ab{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--card2);display:grid;place-items:center;font-size:14px;padding:0;color:#dfe6ef}
+.ab svg{width:16px;height:16px}
+.ab.x{border:0;background:none;color:var(--red);font-size:17px}
+.ab.ok{color:var(--green)}
+.ab[disabled]{opacity:.3}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #cfd6df;background:#fff;padding:0;flex:none}
+.dot[data-c="1"]{background:#2f73c4;border-color:#2f73c4}.dot[data-c="2"]{background:#ffb020;border-color:#ffb020}.dot[data-c="3"]{background:#3ddc84;border-color:#3ddc84}.dot[data-c="4"]{background:#ff6b6b;border-color:#ff6b6b}
+.tbl-desk{display:none}.tbl-mob{display:grid;gap:10px}
+@media(min-width:900px){.tbl-desk{display:block}.tbl-mob{display:none}}
+/* Karten Handy */
+.mc{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.mc.m1{background:linear-gradient(0deg,rgba(255,80,80,.07),rgba(255,80,80,.07)),var(--card)}.mc.m2{background:linear-gradient(0deg,rgba(255,80,80,.14),rgba(255,80,80,.14)),var(--card);border-color:#4a2530}.mc.m3{background:linear-gradient(0deg,rgba(255,60,60,.24),rgba(255,60,60,.24)),var(--card);border-color:#6a2a36}
+.mc .t{display:flex;gap:10px;align-items:flex-start}
+.mc h3{font-size:16px;font-weight:800;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc .amt{font-size:17px;font-weight:900;white-space:nowrap}
+.mc .amt small{font-size:11px;color:var(--muted);font-weight:700;margin-left:3px}
+.mc .s{font-size:13px;color:var(--muted);display:flex;gap:6px 12px;flex-wrap:wrap}
+.mc .s b{color:var(--text);font-weight:600}
+.mc .r{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.mc .bem{font-size:13px;color:#c9d1dc;background:var(--card2);border-radius:8px;padding:6px 10px}
+.mc .acts{justify-content:flex-end;border-top:1px solid var(--border);padding-top:8px}
+.mc .acts .ab{width:40px;height:40px}.mc .dot{width:24px;height:24px;margin-right:auto}
+.empty{text-align:center;padding:34px 16px;color:var(--muted);border:1px dashed var(--border);border-radius:14px}
+/* Knöpfe */
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--border);background:var(--card2);font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--text);text-decoration:none}
+.btn.p{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.g{background:var(--green-bg);color:var(--green);border-color:transparent}
+.btn.d{color:var(--red)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn svg{width:20px;height:20px}
+/* Blätter */
+.sheet{position:fixed;inset:0;z-index:60;display:none;background:rgba(0,0,0,.65)}
+.sheet.on{display:block}
+.sheet .in{position:absolute;left:0;right:0;bottom:0;max-height:94dvh;overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:20px 20px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));animation:up .2s ease-out}
+@media(min-width:700px){.sheet .in{left:50%;width:640px;transform:translateX(-50%);bottom:auto;top:5vh;border-radius:20px;max-height:90vh;animation:none}}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.sheet .in{animation:none}}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--border);margin:0 auto 12px}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.sh h2{flex:1;font-size:20px}
+.x{width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--card2);font-size:22px;line-height:1}
+.doc{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card);margin-bottom:6px;width:100%;text-align:left;color:var(--text)}
+.doc svg{width:20px;height:20px;flex:none;color:var(--primary-hi)}.doc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.cpb{border:0;background:none;color:var(--primary-hi);font-weight:700;font-size:13px;padding:0}
+/* Formulare */
+form .f{display:grid;gap:4px;margin-bottom:12px}
+form label,.lbl{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+form input,form select,form textarea{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--border);background:var(--card);padding:9px 12px;font-size:16px}
+form input[type=date]{color-scheme:dark}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:480px){.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.fname{font-size:13px;color:var(--muted);background:var(--card2);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;margin-bottom:12px}
+.prog{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;background:var(--primary);width:0;transition:width .2s}
+/* Erfassen */
+.drop{display:grid;place-items:center;gap:8px;text-align:center;border:2px dashed #2c3a52;border-radius:16px;padding:26px 16px;background:var(--card);transition:border-color .15s,background .15s}
+.drop.hot{border-color:var(--primary);background:var(--primary-soft)}
+.drop>svg{width:42px;height:42px;color:var(--primary-hi)}
+.drop .btn svg{width:20px;height:20px}
+.drop b{font-size:17px}
+.note{font-size:13px;color:var(--muted)}
+.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;margin:14px 0}
+.pg{position:relative;background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden;aspect-ratio:.72}
+.pg img{width:100%;height:100%;object-fit:contain}
+.pg .n{position:absolute;left:6px;top:6px;background:var(--primary-dark);color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px}
+.pg .ctl{position:absolute;right:4px;bottom:4px;display:flex;gap:4px}
+.pg .ctl button{width:34px;height:34px;border-radius:8px;border:0;background:rgba(9,51,89,.9);color:#fff;font-size:15px}
+.qr{padding:10px 12px;border-radius:10px;background:var(--green-bg);color:var(--green);font-size:14px;font-weight:700;margin-bottom:12px}
+.tog{display:flex;align-items:center;gap:10px;font-size:14px;margin:4px 0 12px}
+.tog input{width:20px;height:20px;accent-color:var(--primary)}
+/* Dashboard */
+.hero{background:linear-gradient(140deg,#0b2746,#093359 55%,#0b1726);border:1px solid #1f4570;border-radius:18px;padding:20px;position:relative;overflow:hidden;margin-bottom:16px}
+.hero .l{font-size:13px;color:#c6d6ea;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.hero .big{font-size:clamp(32px,8vw,48px);font-weight:900;line-height:1.05;white-space:nowrap;margin-top:4px}
+.hero .big span{font-size:.42em;font-weight:700;color:#c6d6ea;margin-right:6px}
+.hero .sub{font-size:14px;color:#c6d6ea;margin-top:6px}
+.hero img{position:absolute;right:-20px;bottom:-28px;width:190px;opacity:.12;filter:brightness(0) invert(1);pointer-events:none}
+.ulist{display:grid;gap:8px}
+.urow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--border);text-align:left;width:100%;color:var(--text)}
+.urow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.urow .a{font-weight:800;white-space:nowrap;text-align:right}
+.sec-t{font-size:16px;font-weight:800;margin:20px 0 10px;display:flex;align-items:center;gap:10px}
+.sec-t span{flex:1}
+/* Konto */
+.saldo .big{font-size:clamp(30px,7vw,44px);font-weight:900;white-space:nowrap}
+.fig{position:relative;height:200px;margin-top:10px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(min-width:600px){.months{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1100px){.months{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.mo{border:1px dashed #2c3a52;border-radius:12px;background:var(--card);padding:10px;min-height:74px;display:grid;align-content:space-between;text-align:left;color:var(--text)}
+.mo b{font-size:15px}.mo small{font-size:12px;color:var(--muted)}
+.mo.ok{border-style:solid;border-color:#1e5a3a;background:var(--green-bg)}.mo.ok small{color:var(--green)}
+.mo.miss{border-color:#5a2230}.mo.miss small{color:var(--red)}
+.mo.fut{opacity:.4}.mo.hot{border-color:var(--primary);background:var(--primary-soft)}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{text-align:left;font-size:12px;color:var(--muted);font-weight:800;padding:6px 8px;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.04em}
+table.t td{padding:9px 8px;border-bottom:1px solid var(--border)}
+table.t .n{text-align:right;white-space:nowrap}
+.rm{border:0;background:none;color:var(--muted);font-size:18px;width:36px;height:36px}
+.banner{padding:12px 14px;border-radius:12px;background:var(--orange-bg);color:#ffd27a;font-size:14px;margin:14px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d2533;border:1px solid var(--border);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;z-index:95;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw}
+.toast.on{opacity:1}
+.foot{color:var(--muted);font-size:12px;text-align:center;padding:24px 0 8px}
+</style>
+</head>
+<body>
+<div id="login"><form id="loginF">
+  <img src="icons/mark.png" alt="Sky Estates">
+  <h1>RECHNUNGSPORTAL</h1>
+  <input id="user" placeholder="Benutzer" autocomplete="username" autocapitalize="off" aria-label="Benutzer">
+  <input id="pw" type="password" placeholder="Passwort" autocomplete="current-password" aria-label="Passwort">
+  <button>Anmelden</button>
+  <div class="err" id="loginErr" role="alert"></div>
+  <small>Sky Estates AG · Rechnungsportal · Version 2.1</small>
+</form></div>
+
+<div class="app" id="app" hidden>
+<header>
+  <div class="wrap hd">
+    <div class="brand"><img src="icons/mark.png" alt=""><div class="nm">SKY ESTATES<small>AG</small></div><span class="sep"></span><span class="rp">RECHNUNGSPORTAL</span></div>
+    <div class="sp"></div>
+    <span class="pill warn" id="sync">Vorschau</span>
+    <span class="stand" id="stand"></span>
+    <button class="outb" id="logout" aria-label="Abmelden">🔒 <span>Abmelden</span></button>
+  </div>
+  <div class="wrap"><nav class="tabs" aria-label="Bereiche">
+    <button data-go="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z"/></svg>Dashboard</button>
+    <button data-go="erf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 5v14M5 12h14"/></svg>Rechnung erfassen</button>
+    <button data-go="offen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h9l5 5v15H6zM9 12v2h8v-2zm0 4v2h8v-2z"/></svg>Offene</button>
+    <button data-go="bezahlt"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h18v18H3zm7 13 8-8-1.4-1.4L10 13.2 7.4 10.6 6 12z"/></svg>Bezahlte</button>
+    <button data-go="konto"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7v2h20V7zM4 11v7h3v-7zm6 0v7h4v-7zm7 0v7h3v-7zM2 20v2h20v-2z"/></svg>AEK Konto</button>
+    <button data-go="daten"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h11l3 3v15H5zm3 2v5h8V5zm4 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg>Daten</button>
+  </nav></div>
+</header>
+
+<main class="wrap"><div class="inner">
+<section id="home">
+  <div class="hero"><div class="l">Total offene Rechnungen</div><div class="big" id="hTotal"><span>CHF</span>0.00</div><div class="sub" id="hSub"></div><img src="icons/mark.png" alt=""></div>
+  <div class="kpis" id="hK"></div>
+  <div class="grid g2">
+    <div><div class="sec-t"><span>Dringend</span><button class="sbtn" data-go="offen">Alle offenen</button></div><div class="ulist" id="urgent"></div></div>
+    <div><div class="sec-t"><span>AEK Konto</span><button class="sbtn" data-go="konto">Öffnen</button></div><div class="card" id="homeKonto"></div></div>
+  </div>
+  <div id="cfgBanner"></div>
+</section>
+
+<section id="offen">
+  <div class="kpis" id="oK"></div>
+  <div class="panel">
+    <div class="tools"><input type="search" id="qO" placeholder="Suchen (Kreditor, Nr., Betreff) …" aria-label="Suchen"><button class="sbtn" data-csv="offen">⬇ CSV Export</button><span class="hint">Direkt in die Felder schreiben zum Ändern · Mahnstufe färbt die Zeile rot (je höher, desto dunkler) · Farbpunkt = eigene Markierung · 📎 Datei anhängen · 📄 öffnen</span></div>
+    <div class="tbl-desk tw" id="tO"></div>
+    <div class="tbl-mob" id="mO"></div>
+  </div>
+</section>
+
+<section id="bezahlt">
+  <div class="kpis" id="bK"></div>
+  <div class="panel">
+    <div class="tools"><input type="search" id="qB" placeholder="Suchen (Kreditor, Nr., Betreff) …" aria-label="Suchen"><button class="sbtn" data-csv="bezahlt">⬇ CSV Export</button><span class="hint">↺ setzt eine Rechnung wieder auf offen.</span></div>
+    <div class="tbl-desk tw" id="tB"></div>
+    <div class="tbl-mob" id="mB"></div>
+  </div>
+</section>
+
+<section id="erf">
+  <div class="h"><h2>Rechnung erfassen</h2></div>
+  <p class="lead">Fotografieren oder PDF hineinziehen. QR-Rechnungen werden automatisch gelesen, das PDF landet in SharePoint unter Rechnungen › Jahr.</p>
+  <div class="grid g2">
+    <div>
+      <div class="drop" id="drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <b>PDF oder Fotos hierher ziehen</b>
+        <span class="note">oder auswählen. Mehrere Seiten werden zu einem PDF zusammengefügt.</span>
+        <div class="btns" style="justify-content:center;margin-top:6px"><label class="btn p" for="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg>Kamera</label><label class="btn" for="gal">Datei wählen</label></div>
+      </div>
+      <input id="cam" type="file" accept="image/*" capture="environment" hidden>
+      <input id="gal" type="file" accept="image/*,application/pdf" multiple hidden>
+      <div class="pages" id="pages"></div>
+      <label class="tog"><input type="checkbox" id="enh" checked> Dokument-Modus für Fotos (Kontrast, Graustufen)</label>
+    </div>
+    <form id="erfF" class="card" autocomplete="off">
+      <div id="qrInfo"></div>
+      <div class="f"><label for="fKred">Kreditor *</label><input id="fKred" list="kredList" required><datalist id="kredList"></datalist></div>
+      <div class="two"><div class="f"><label for="fBetrag">Betrag CHF *</label><input id="fBetrag" inputmode="decimal" required placeholder="0.00"></div><div class="f"><label for="fNr">Rg-Nr.</label><input id="fNr"></div></div>
+      <div class="f"><label for="fBetreff">Betreff</label><input id="fBetreff" placeholder="z.B. Rechnung Nr. 2603858 oder Objekt"></div>
+      <div class="two"><div class="f"><label for="fDat">Rg-Datum</label><input id="fDat" type="date"></div><div class="f"><label for="fDue">Fälligkeit</label><input id="fDue" type="date"></div></div>
+      <div class="two"><div class="f"><label for="fStufe">Mahnung</label><select id="fStufe"><option value="0">–</option><option value="1">1. Mahnung / Erinnerung</option><option value="2">2. Mahnung</option><option value="3">3. Mahnung</option></select></div><div class="f"><label for="fFrist">Frist</label><input id="fFrist" type="date"></div></div>
+      <div class="two"><div class="f"><label for="fKat">Kategorie</label><select id="fKat"></select></div><div class="f"><label for="fObj">Objekt</label><input id="fObj" list="objList"><datalist id="objList"></datalist></div></div>
+      <div class="two"><div class="f"><label for="fIban">IBAN / QR-IBAN</label><input id="fIban"></div><div class="f"><label for="fRef">Referenz</label><input id="fRef"></div></div>
+      <div class="f"><label for="fBem">Bemerkungen</label><textarea id="fBem" rows="2"></textarea></div>
+      <div class="fname" id="fName"></div>
+      <div class="prog" id="erfProg" hidden><i></i></div>
+      <div class="btns"><button class="btn p" id="erfSave" type="submit">Speichern und ablegen</button><button class="btn" type="button" id="erfReset">Leeren</button></div>
+    </form>
+  </div>
+</section>
+
+<section id="konto">
+  <div class="h"><h2 id="kontoT">AEK Konto</h2><button class="sbtn" id="kontoEdit">Konto bearbeiten</button></div>
+  <div class="grid g2">
+    <div class="card saldo"><div class="note" id="kontoSub">Aktueller Kontostand</div><div class="big" id="saldoBig">–</div><div class="note" id="saldoDate"></div><div class="fig"><svg id="saldoSvg" role="img" aria-label="Verlauf Kontostand"></svg></div></div>
+    <form class="card" id="saldoF">
+      <h3 style="font-size:16px;margin-bottom:12px">Kontostand notieren</h3>
+      <div class="two"><div class="f"><label for="sDat">Datum</label><input id="sDat" type="date" required></div><div class="f"><label for="sBetrag">Saldo CHF</label><input id="sBetrag" inputmode="decimal" required placeholder="0.00"></div></div>
+      <div class="f"><label for="sNote">Notiz</label><input id="sNote" placeholder="z.B. nach Zahlung Hunziker"></div>
+      <button class="btn p" type="submit">Speichern</button>
+    </form>
+  </div>
+  <div class="sec-t"><span>Kontoauszüge</span><select id="year" class="sbtn" aria-label="Jahr"></select></div>
+  <p class="lead" style="margin:0 0 10px">Monatsauszug auf einen Monat ziehen oder antippen. Abgelegt in SharePoint unter AEK Kontoauszüge › Jahr.</p>
+  <div class="months" id="months"></div>
+  <input id="moFile" type="file" accept="application/pdf,image/*" hidden>
+  <div class="sec-t"><span>Verlauf Kontostand</span></div>
+  <div class="card" style="padding:4px 8px"><table class="t"><thead><tr><th>Datum</th><th class="n">Saldo CHF</th><th>Notiz</th><th></th></tr></thead><tbody id="saldoRows"></tbody></table></div>
+</section>
+
+<section id="daten">
+  <div class="h"><h2>Daten</h2></div>
+  <div class="grid g2">
+    <div class="card"><div class="lbl">Speicherort</div><p id="dOrt" style="margin:6px 0 0"></p><p class="note" id="dStand"></p></div>
+    <div class="card"><div class="lbl">Export und Sicherung</div><div class="btns" style="margin-top:10px"><button class="btn" data-csv="alle">⬇ Alle Rechnungen (CSV)</button><button class="btn" id="bak">Sicherung (JSON)</button><label class="btn" for="imp">Sicherung laden</label><input id="imp" type="file" accept="application/json" hidden></div></div>
+  </div>
+</section>
+<p class="foot">Sky Estates AG · Rechnungsportal · Version 2.1</p>
+</div></main>
+
+<nav class="bottom" aria-label="Bereiche">
+  <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z"/></svg>Dashboard</button>
+  <button data-go="offen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l5 5v13H6z"/><path d="M9 12h8M9 16h8"/></svg>Offene</button>
+  <button data-go="erf" class="scan"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg></span>Erfassen</button>
+  <button data-go="bezahlt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="m8 12 3 3 5-6"/></svg>Bezahlte</button>
+  <button data-go="konto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10 12 4l9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg>Konto</button>
+</nav>
+</div>
+
+<div class="sheet" id="det" role="dialog" aria-modal="true" aria-label="Rechnung bearbeiten"><div class="in" id="detIn"></div></div>
+<div class="sheet" id="kontoSheet" role="dialog" aria-modal="true" aria-labelledby="ksT"><div class="in">
+  <div class="grab"></div><div class="sh"><h2 id="ksT">Konto</h2><button class="x" data-close aria-label="Schliessen">×</button></div>
+  <form id="kontoF"><div class="f"><label for="kName">Bezeichnung</label><input id="kName"></div><div class="f"><label for="kIban">IBAN</label><input id="kIban"></div><button class="btn p">Speichern</button></form>
+</div></div>
+<input type="file" id="attachF" accept="application/pdf,image/*" hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="vendor/jspdf-2.5.2.umd.min.js"></script>
+<script src="vendor/jsqr-1.4.0.js"></script>
+<script src="vendor/pdfjs-3.11.174.min.js"></script>
+<script src="config.js"></script>
+<script src="vendor/msal-browser-3.28.1.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KAT=['Bau & Handwerk','Notariat & Recht','Vermessung & Geometer','Behörden & Gebühren','Versicherung','Verwaltung','Unterhalt & Nebenkosten','Treuhand & Steuern','Bank & Finanzen','Sonstiges'];
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const STUFE=['–','1. M.','2. M.','3. M.'];
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs-3.11.174.worker.min.js';
+
+// Startdaten: die Rechnungen, die schon im SharePoint-Ordner «Sky Estates AG» liegen
+const SEED={version:2,rechnungen:[
+ {id:'seed-akbe-busse',kred:'Ausgleichskasse des Kantons Bern',betreff:'Busse gemäss Bussenverfügung',nr:'',betrag:150,dat:'2026-06-22',due:'2026-07-22',stufe:0,frist:'',kat:'Behörden & Gebühren',obj:'',iban:'CH56 3000 0001 3002 7000 1',ref:'98 98900 00000 30000 00160 56271',status:'offen',bem:'',docs:['Ausgleichskasse_Kanton_Bern_Busse_CHF150.00.pdf']},
+ {id:'seed-hunziker',kred:'Hunziker Bauprofile AG',betreff:'Rg 2603858 + 2604414, Beundengasse 29',nr:'2603858',betrag:4964.5,dat:'2026-08-19',due:'2026-09-18',stufe:3,frist:'2026-12-14',kat:'Bau & Handwerk',obj:'Beundengasse 29, Parz. 220, Lyss',iban:'CH89 0630 0016 9685 2250 9',ref:'',status:'offen',bem:'3. Mahnung 04.12.: 4’904.50 + 60.00 Gebühr. Inkasso (AXA-ARAG) angedroht.',docs:['Hunziker_Bauprofile_AG_2_und_3_Mahnung_CHF4964.50.pdf']},
+ {id:'seed-notar-thun',kred:'Notar:in Thun AG',betreff:'Änderungen VR und Personalmutation',nr:'51018',betrag:1068.65,dat:'2026-10-08',due:'2026-12-06',stufe:1,frist:'2026-12-06',kat:'Notariat & Recht',obj:'',iban:'',ref:'',status:'offen',bem:'Zahlungserinnerung vom 26.11.',docs:['Notarin_Thun_AG_Zahlungserinnerung_Rg51018_CHF1068.65.pdf','Notarin_Thun_AG_Rechnung.pdf']},
+ {id:'seed-rsw',kred:'RSW AG (be-geo)',betreff:'Nachträgliche Beglaubigung, Bestellung 021745',nr:'069439',betrag:83,dat:'2026-12-01',due:'2026-12-11',stufe:1,frist:'2026-12-11',kat:'Vermessung & Geometer',obj:'Parz. 220, Lyss/Busswil',iban:'',ref:'',status:'offen',bem:'Zahlungserinnerung vom 01.12.',docs:['RSW_AG_be-geo_Zahlungserinnerung_Rg069439_CHF83.00.pdf']}
+],konto:{name:'AEK Bank 1826',iban:'',saldi:[],auszuege:[]}};
+
+// ---------- Speicher: SharePoint über /api, sonst lokal (Vorschau) ----------
+const LKEY='skyestates.portal.v2',TKEY='skyestates.token';
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let dbp=null;
+function db(){if(dbp)return dbp;dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('skyestates2',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return dbp}
+async function idb(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('files',mode);const r=fn(t.objectStore('files'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})}
+// Vorschau-Anmeldung ohne Server: nur eine PBKDF2-Prüfsumme, nicht das Passwort. Live prüft der Server.
+const LOCAL_SALT='85dd55329f7bbd0b740cd1ac1db930c9',LOCAL_HASH='184b3f1d411c719e5acc337ba3e50a6031ea84955b05087782f327ebc33ca90d';
+async function localCheck(u,p){try{const hex=s=>new Uint8Array(s.match(/../g).map(h=>parseInt(h,16)));const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(u+'\n'+p),'PBKDF2',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:hex(LOCAL_SALT),iterations:150000},k,256);return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')===LOCAL_HASH}catch(e){return false}}
+// Microsoft-Anmeldung (Variante «nur Zip»): der Browser spricht mit eigener Anmeldung direkt mit SharePoint
+const CFG=Object.assign({tenant:'',clientId:'',spHost:'',spSite:'',baseFolder:'Intern/Sky Estates AG',scopes:['Sites.ReadWrite.All']},window.SKY_CONFIG||{});
+const ms={app:null,acc:null,drive:null,
+ async init(){this.app=new msal.PublicClientApplication({auth:{clientId:CFG.clientId,authority:'https://login.microsoftonline.com/'+CFG.tenant,redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
+  await this.app.initialize();const r=await this.app.handleRedirectPromise().catch(e=>{toast('Microsoft-Anmeldung: '+e.message);return null});this.acc=r?.account||this.app.getAllAccounts()[0]||null;return!!this.acc},
+ login(){return this.app.loginRedirect({scopes:CFG.scopes,prompt:'select_account'})},
+ async token(){try{return(await this.app.acquireTokenSilent({scopes:CFG.scopes,account:this.acc})).accessToken}catch(e){await this.app.acquireTokenRedirect({scopes:CFG.scopes,account:this.acc});throw new Error('Anmeldung wird erneuert …')}},
+ async g(path,opt={}){const r=await fetch(path.startsWith('http')?path:'https://graph.microsoft.com/v1.0'+path,{...opt,headers:{authorization:'Bearer '+await this.token(),...(opt.headers||{})}});return r},
+ async did(){if(this.drive)return this.drive;const r=await this.g(`/sites/${CFG.spHost}:${CFG.spSite}:/drive?$select=id`);if(!r.ok)throw new Error('SharePoint-Website nicht erreichbar ('+r.status+')');return this.drive=(await r.json()).id},
+ safe(rel){const p=String(rel||'').split('/').map(x=>x.trim()).filter(Boolean);if(p.some(x=>x==='..'||/[\\:*?"<>|#%]/.test(x)))throw new Error('Ungültiger Pfad');return p.join('/')},
+ async url(rel){const full=[CFG.baseFolder,this.safe(rel)].filter(Boolean).join('/');return`/drives/${await this.did()}/root:/${full.split('/').map(encodeURIComponent).join('/')}`},
+ relOf(it){const p=decodeURIComponent((it.parentReference?.path||'').replace(/^.*?root:\/?/,''));return(p.startsWith(CFG.baseFolder)?p.slice(CFG.baseFolder.length).replace(/^\//,'')+'/':'')+it.name}
+};
+const store={mode:'local',token:null,
+ async init(){
+  if(CFG.clientId&&CFG.tenant&&window.msal)this.mode='ms';
+  else{try{const r=await fetch('api/status',{cache:'no-store'});if(r.ok&&(r.headers.get('content-type')||'').includes('json')){const s=await r.json();if(s.ok){this.cfg=s;this.mode=s.sharepoint?'cloud':'server'}}}catch(e){}}
+  this.token=ls.get(TKEY);
+  const client=this.mode==='local'||this.mode==='ms';
+  const valid=this.token&&(client?String(this.token).startsWith('local.')&&+String(this.token).split('.')[1]>Date.now():!String(this.token).startsWith('local.'));
+  if(this.mode==='ms'){const ok=await ms.init().catch(e=>{toast('Microsoft-Anmeldung nicht möglich: '+e.message);return false});if(!valid)await askLogin();if(!ok){await askMs()}}
+  else if(!valid)await askLogin();
+ },
+ async api(path,opt={}){const r=await fetch('api/'+path,{...opt,headers:{'content-type':'application/json',...(opt.headers||{}),authorization:'Bearer '+this.token}});
+  if(r.status===401){await askLogin();return this.api(path,opt)}
+  if(!r.ok){let m='Fehler '+r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}return r},
+ get online(){return this.mode==='cloud'||this.mode==='ms'},
+ async load(){if(this.mode==='cloud'){const j=await(await this.api('data')).json();return j.data}
+  if(this.mode==='ms'){const r=await ms.g(`${await ms.url('_Portal/daten.json')}:/content`);if(r.status===404)return null;if(!r.ok)throw new Error('Daten nicht lesbar ('+r.status+')');return await r.json()}
+  return ls.get(LKEY)},
+ async save(d){d.updated=new Date().toISOString();if(this.mode==='cloud'){await this.api('data',{method:'PUT',body:JSON.stringify(d)});return}
+  if(this.mode==='ms'){const r=await ms.g(`${await ms.url('_Portal/daten.json')}:/content`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(d,null,2)});if(!r.ok)throw new Error('Speichern fehlgeschlagen ('+r.status+')');return}
+  ls.set(LKEY,d)},
+ async upload(path,blob){if(this.mode==='cloud'){const b64=await toB64(blob);const j=await(await this.api('upload',{method:'POST',body:JSON.stringify({path,contentBase64:b64})})).json();return j.path}
+  if(this.mode==='ms'){const u=await ms.url(path);let it;
+   if(blob.size<=4e6){const r=await ms.g(`${u}:/content?@microsoft.graph.conflictBehavior=rename`,{method:'PUT',headers:{'content-type':'application/octet-stream'},body:blob});it=await r.json();if(!r.ok)throw new Error(it.error?.message||'Upload fehlgeschlagen')}
+   else{const s=await ms.g(`${u}:/createUploadSession`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'rename'}})});const sj=await s.json();if(!s.ok)throw new Error(sj.error?.message||'Upload fehlgeschlagen');
+    const CH=3276800;let last;for(let i=0;i<blob.size;i+=CH){const part=blob.slice(i,Math.min(i+CH,blob.size));last=await fetch(sj.uploadUrl,{method:'PUT',headers:{'content-range':`bytes ${i}-${i+part.size-1}/${blob.size}`},body:part});if(!last.ok&&last.status!==202)throw new Error('Upload abgebrochen')}it=await last.json()}
+   return ms.relOf(it)}
+  let p=path,i=2;while(await idb('readonly',s=>s.getKey(p)).catch(()=>null))p=path.replace(/(\.[^.\/]+)?$/,` (${i++})$1`);await idb('readwrite',s=>s.put(blob,p));return p},
+ async file(path){if(this.mode==='cloud')return await(await this.api('file?path='+encodeURIComponent(path))).blob();
+  if(this.mode==='ms'){const r=await ms.g(`${await ms.url(path)}?select=id,name,@microsoft.graph.downloadUrl`);if(!r.ok)throw new Error('PDF nicht gefunden');const j=await r.json();const b=await fetch(j['@microsoft.graph.downloadUrl']);return new Blob([await b.arrayBuffer()],{type:'application/pdf'})}
+  const b=await idb('readonly',s=>s.get(path)).catch(()=>null);if(b)return b;throw new Error('Dieses PDF liegt in SharePoint und öffnet sich, sobald das Portal live verbunden ist.')}
+};
+function askMs(){return new Promise(()=>{$('#app').hidden=true;$('#login').hidden=false;$('#loginF').innerHTML=`<img src="icons/mark.png" alt="Sky Estates"><h1>RECHNUNGSPORTAL</h1><p style="text-align:center;color:var(--muted);font-size:14px;margin:0">Für die Ablage in SharePoint einmal mit dem Microsoft-Konto anmelden.</p><button type="button" id="msBtn">Mit Microsoft anmelden</button><div class="err" id="loginErr"></div>`;$('#msBtn').onclick=()=>ms.login().catch(e=>$('#loginErr').textContent=e.message)})}
+const toB64=blob=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(blob)});
+function askLogin(){return new Promise(res=>{$('#app').hidden=true;$('#login').hidden=false;setTimeout(()=>$('#user').focus(),50);
+  $('#loginF').onsubmit=async e=>{e.preventDefault();$('#loginErr').textContent='';const u=$('#user').value.trim(),p=$('#pw').value;
+    try{
+      if(store.mode==='local'||store.mode==='ms'){if(!(await localCheck(u,p)))throw new Error('Benutzer oder Passwort falsch');store.token='local.'+(Date.now()+12*36e5)}
+      else{const r=await fetch('api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({user:u,password:p})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Anmeldung fehlgeschlagen');store.token=j.token}
+      ls.set(TKEY,store.token);$('#pw').value='';$('#login').hidden=true;$('#app').hidden=false;res()
+    }catch(err){$('#loginErr').textContent=err.message;$('#pw').select()}}})}
+$('#logout').addEventListener('click',()=>{ls.del(TKEY);location.reload()});
+
+let D=null,pages=[],year=new Date().getFullYear(),moTarget=null,sortO={k:'kred',d:1},sortB={k:'paidAt',d:-1},attachId=null,saveT=null;
+async function persist(msg){setSync('busy');try{await store.save(D);setSync('ok');if(msg)toast(msg)}catch(e){setSync('err');toast('Nicht gespeichert: '+e.message)}}
+const persistSoon=()=>{clearTimeout(saveT);setSync('busy');saveT=setTimeout(()=>persist(),700)};
+function setSync(s){const p=$('#sync'),t=new Date().toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'});
+  if(!store.online){p.className='pill warn';p.textContent=s==='busy'?'speichert …':'Vorschau · lokal '+(s==='ok'?t:'');return}
+  p.className='pill'+(s==='err'?' err':s==='busy'?' warn':'');p.textContent=s==='busy'?'speichert …':s==='err'?'✕ Nicht gespeichert':'✓ Online gespeichert '+t}
+
+// ---------- Helfer ----------
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const pd=s=>{if(!s)return null;const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fd=s=>{const d=pd(s);return d?d.toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit',year:'numeric'}):'–'};
+const chf=n=>Number(n||0).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=s=>parseFloat(String(s??'').replace(/[’'\s]/g,'').replace(',','.'))||0;
+const days=s=>{const d=pd(s);return d?Math.round((d-today())/864e5):null};
+const effDue=r=>(r.stufe>0&&r.frist)?r.frist:r.due;
+function state(r){if(r.status==='bezahlt')return'paid';const n=days(r.due);if(n!==null&&n<0)return'over';if(n!==null&&n<=7)return'soon';return'open'}
+function dueBadge(r){if(r.status==='bezahlt')return`<span class="badge g">bezahlt ${esc(r.paidAt?fd(r.paidAt):'')}</span>`;const n=days(r.due);if(n===null)return'<span class="badge n">ohne Datum</span>';
+  if(n<0)return`<span class="badge r">${-n} Tag${n===-1?'':'e'} überfällig</span>`;if(n===0)return'<span class="badge o">heute fällig</span>';return`<span class="badge ${n<=7?'o':'g'}">in ${n} Tag${n===1?'':'en'}</span>`}
+function fristBadge(r){if(!r.stufe||!r.frist||r.status==='bezahlt')return'';const n=days(r.frist);return n<0?`<span class="badge r">Frist ${-n} T. vorbei</span>`:n===0?'<span class="badge r">Frist heute</span>':`<span class="badge o">Frist in ${n} T.</span>`}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),3200)}
+const slug=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[:]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40);
+const fileName=r=>`${r.dat||iso(new Date())}_${slug(r.kred)||'Rechnung'}${r.nr?'_Rg'+slug(r.nr):''}_CHF${Number(r.betrag||0).toFixed(2)}.pdf`;
+const sum=a=>a.reduce((t,r)=>t+Number(r.betrag||0),0);
+const sortedSaldi=()=>[...(D.konto.saldi||[])].sort((a,b)=>a.datum.localeCompare(b.datum));
+const byId=id=>D.rechnungen.find(x=>x.id===id);
+const kpi=(cls,lbl,val,sub)=>`<div class="kpi ${cls}"><small>${esc(lbl)}</small><b>${esc(val)}</b>${sub?`<em>${esc(sub)}</em>`:''}</div>`;
+const nR=n=>n+' Rechnung'+(n===1?'':'en');
+
+// ---------- Navigation ----------
+const SECS=['home','erf','offen','bezahlt','konto','daten'];
+function go(id){$$('main section').forEach(s=>s.classList.toggle('on',s.id===id));$$('nav [data-go]').forEach(b=>b.setAttribute('aria-current',b.dataset.go===id?'page':'false'));if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);window.scrollTo(0,0);if(id==='konto')renderKonto()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(SECS.includes(h))go(h)});
+
+// ---------- Tabellen wie K-FIT ----------
+const COLS_O=[['dat','Rg-Datum'],['nr','Rg-Nr.'],['kred','Kreditor'],['betrag','Betrag','n'],['betreff','Betreff'],['due','Fälligkeit'],['stufe','Mahnung / Frist'],['bem','Bemerkungen'],['','Aktionen']];
+const COLS_B=[['dat','Rg-Datum'],['nr','Rg-Nr.'],['kred','Kreditor'],['betrag','Betrag','n'],['betreff','Betreff'],['paidAt','Bezahlt am'],['bem','Bemerkungen'],['','Aktionen']];
+function sorter(s){return(a,b)=>{const k=s.k;let x=a[k]??'',y=b[k]??'';if(k==='betrag'||k==='stufe'){x=+x;y=+y;return(x-y)*s.d}return String(x).localeCompare(String(y),'de')*s.d}}
+const filtQ=(rows,q)=>!q?rows:rows.filter(r=>[r.kred,r.nr,r.betreff,r.bem,r.obj,r.kat,chf(r.betrag)].join(' ').toLowerCase().includes(q));
+const ic={doc:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h9l5 5v15H6zm8 1.5V8h4.5z"/></svg>',clip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg>',pen:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="m3 17.2 11-11 3.8 3.8-11 11H3zM15.4 4.8l1.8-1.8 3.8 3.8-1.8 1.8z"/></svg>'};
+function actions(r,paid){return`<div class="acts"><button class="dot" data-a="mark" data-c="${r.mark||0}" title="Eigene Markierung" aria-label="Markierung"></button>${(r.docs||[]).length?`<button class="ab" data-a="open" title="PDF öffnen" aria-label="PDF öffnen">${ic.doc}</button>`:''}<button class="ab" data-a="attach" title="Datei anhängen" aria-label="Datei anhängen">${ic.clip}</button>${paid?'<button class="ab" data-a="unpay" title="Wieder offen" aria-label="Wieder offen">↺</button>':'<button class="ab ok" data-a="pay" title="Als bezahlt markieren" aria-label="Als bezahlt markieren">✓</button>'}<button class="ab" data-a="edit" title="Bearbeiten" aria-label="Bearbeiten">${ic.pen}</button><button class="ab x" data-a="del" title="Löschen" aria-label="Löschen">✕</button></div>`}
+function rowO(r){return`<tr class="m${r.status==='bezahlt'?0:r.stufe||0}" data-id="${esc(r.id)}">
+ <td><input type="date" data-f="dat" value="${esc(r.dat)}" aria-label="Rg-Datum"></td>
+ <td><input data-f="nr" value="${esc(r.nr)}" placeholder="–" aria-label="Rg-Nr."></td>
+ <td class="kr"><input data-f="kred" value="${esc(r.kred)}" title="${esc(r.kred)}" aria-label="Kreditor"></td>
+ <td><div class="am"><input data-f="betrag" inputmode="decimal" value="${esc(chf(r.betrag))}" aria-label="Betrag"><span>CHF</span></div></td>
+ <td><input data-f="betreff" value="${esc(r.betreff)}" title="${esc(r.betreff)}" aria-label="Betreff"></td>
+ <td><div class="fris"><input type="date" data-f="due" value="${esc(r.due)}" aria-label="Fälligkeit">${dueBadge(r)}</div></td>
+ <td><div class="fris"><select data-f="stufe" aria-label="Mahnstufe">${STUFE.map((s,i)=>`<option value="${i}" ${+r.stufe===i?'selected':''}>${s}</option>`).join('')}</select><input type="date" data-f="frist" value="${esc(r.frist)}" aria-label="Frist">${fristBadge(r)}</div></td>
+ <td><input data-f="bem" value="${esc(r.bem)}" title="${esc(r.bem)}" placeholder="" aria-label="Bemerkungen"></td>
+ <td>${actions(r,false)}</td></tr>`}
+function rowB(r){return`<tr data-id="${esc(r.id)}">
+ <td><input type="date" data-f="dat" value="${esc(r.dat)}" aria-label="Rg-Datum"></td>
+ <td><input data-f="nr" value="${esc(r.nr)}" placeholder="–" aria-label="Rg-Nr."></td>
+ <td class="kr"><input data-f="kred" value="${esc(r.kred)}" aria-label="Kreditor"></td>
+ <td><div class="am"><input data-f="betrag" inputmode="decimal" value="${esc(chf(r.betrag))}" aria-label="Betrag"><span>CHF</span></div></td>
+ <td><input data-f="betreff" value="${esc(r.betreff)}" aria-label="Betreff"></td>
+ <td><input type="date" data-f="paidAt" value="${esc(r.paidAt||'')}" aria-label="Bezahlt am"></td>
+ <td><input data-f="bem" value="${esc(r.bem)}" aria-label="Bemerkungen"></td>
+ <td>${actions(r,true)}</td></tr>`}
+function cardM(r,paid){const s=paid?0:r.stufe||0;return`<div class="mc m${s}" data-id="${esc(r.id)}">
+ <div class="t"><h3>${esc(r.kred)}</h3><div class="amt">${esc(chf(r.betrag))}<small>CHF</small></div></div>
+ <div class="s">${r.betreff?`<span><b>${esc(r.betreff)}</b></span>`:''}<span>Rg ${esc(r.nr||'–')} · ${esc(fd(r.dat))}</span></div>
+ <div class="r">${paid?`<span class="badge g">bezahlt ${esc(fd(r.paidAt))}</span>`:`<span class="note">Fällig ${esc(fd(r.due))}</span>${dueBadge(r)}${s?`<span class="badge r">${STUFE[s]}</span>`:''}${fristBadge(r)}`}</div>
+ ${r.bem?`<div class="bem">${esc(r.bem)}</div>`:''}
+ ${actions(r,paid)}</div>`}
+function table(cols,sortS,rows,rowFn,id){const W=id==='tblO'?[134,92,190,122,null,142,144,176,206]:[134,92,200,122,null,140,220,206];return`<table class="rg" id="${id}"><colgroup>${W.map(w=>`<col${w?` style="width:${w}px"`:''}>`).join('')}</colgroup><thead><tr>${cols.map(([k,l,c])=>`<th class="${c||''}">${k?`<button data-sort="${k}">${l}${sortS.k===k?(sortS.d>0?' ▲':' ▼'):''}</button>`:l}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(rowFn).join(''):`<tr><td colspan="${cols.length}"><div class="empty">Keine Rechnungen.</div></td></tr>`}</tbody></table>`}
+function renderLists(){
+  const R=D.rechnungen,open=R.filter(r=>r.status!=='bezahlt'),paid=R.filter(r=>r.status==='bezahlt');
+  const over=open.filter(r=>state(r)==='over'),mahn=open.filter(r=>r.stufe>0),soon=open.filter(r=>state(r)==='soon');
+  const ok=[kpi('o',`Offen (${open.length})`,'– CHF '+chf(sum(open))),kpi('r','Überfällig',nR(over.length),'CHF '+chf(sum(over))),kpi('m','Mit Mahnung',nR(mahn.length),'CHF '+chf(sum(mahn))),kpi('','Fällig in 7 Tagen',nR(soon.length),'CHF '+chf(sum(soon)))].join('');
+  $('#oK').innerHTML=ok;
+  const y=new Date().getFullYear(),py=paid.filter(r=>(r.paidAt||'').startsWith(String(y)));
+  $('#bK').innerHTML=[kpi('g',`Bezahlt (${paid.length})`,'CHF '+chf(sum(paid))),kpi('g','Bezahlt '+y,'CHF '+chf(sum(py)),nR(py.length)),kpi('o','Noch offen','CHF '+chf(sum(open)),nR(open.length)),kpi('b','Kreditoren',String(new Set(R.map(r=>r.kred)).size))].join('');
+  const qo=$('#qO').value.trim().toLowerCase(),qb=$('#qB').value.trim().toLowerCase();
+  const ro=filtQ(open,qo).sort(sorter(sortO)),rb=filtQ(paid,qb).sort(sorter(sortB));
+  keepFocus(()=>{$('#tO').innerHTML=table(COLS_O,sortO,ro,rowO,'tblO');$('#tB').innerHTML=table(COLS_B,sortB,rb,rowB,'tblB')});
+  $('#mO').innerHTML=ro.length?ro.map(r=>cardM(r,false)).join(''):'<div class="empty">Keine offenen Rechnungen.</div>';
+  $('#mB').innerHTML=rb.length?rb.map(r=>cardM(r,true)).join(''):'<div class="empty">Noch keine bezahlten Rechnungen.</div>';
+}
+function keepFocus(fn){const a=document.activeElement,tr=a?.closest?.('tr[data-id]'),f=a?.dataset?.f;fn();if(tr&&f){const n=document.querySelector(`tr[data-id="${CSS.escape(tr.dataset.id)}"] [data-f="${f}"]`);n&&n.focus()}}
+function render(){renderLists();renderHome();renderKonto();$('#stand').textContent='Stand: '+fd(iso(new Date()));
+  $('#kredList').innerHTML=[...new Set(D.rechnungen.map(r=>r.kred))].map(k=>`<option value="${esc(k)}">`).join('');
+  $('#objList').innerHTML=[...new Set(D.rechnungen.map(r=>r.obj).filter(Boolean))].map(k=>`<option value="${esc(k)}">`).join('')}
+// Inline-Bearbeitung
+document.addEventListener('change',e=>{const el=e.target.closest('[data-f]');const tr=el?.closest('tr[data-id]');if(!tr)return;const r=byId(tr.dataset.id);if(!r)return;const f=el.dataset.f;
+  let v=el.value;if(f==='betrag')v=num(v);if(f==='stufe')v=+v;if(f==='kred'&&!v.trim()){el.value=r.kred;return}
+  r[f]=v;if(f==='stufe'&&v>0&&!r.frist){const d=new Date();d.setDate(d.getDate()+10);r.frist=iso(d)}
+  renderLists();renderHome();persistSoon()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest?.('table.rg [data-f]'))e.target.blur()});
+document.addEventListener('click',e=>{const s=e.target.closest('[data-sort]');if(!s)return;const t=s.closest('table').id==='tblO'?sortO:sortB;if(t.k===s.dataset.sort)t.d*=-1;else{t.k=s.dataset.sort;t.d=1}renderLists()});
+$('#qO').addEventListener('input',renderLists);$('#qB').addEventListener('input',renderLists);
+// Aktionen
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const host=b.closest('[data-id]');const r=host&&byId(host.dataset.id);if(!r)return;const a=b.dataset.a;
+  if(a==='mark'){r.mark=((r.mark||0)+1)%5;b.dataset.c=r.mark;persistSoon()}
+  else if(a==='open'){if(r.docs.length===1)openDoc(r.docs[0]);else openDetail(r.id)}
+  else if(a==='attach'){attachId=r.id;$('#attachF').click()}
+  else if(a==='pay'){r.status='bezahlt';r.paidAt=iso(new Date());render();await persist('Als bezahlt markiert: '+r.kred)}
+  else if(a==='unpay'){r.status='offen';delete r.paidAt;render();await persist('Wieder offen: '+r.kred)}
+  else if(a==='edit'){openDetail(r.id)}
+  else if(a==='del'){if(b.dataset.sure){D.rechnungen=D.rechnungen.filter(x=>x!==r);render();await persist('Gelöscht. Das PDF bleibt in SharePoint.')}else{b.dataset.sure=1;b.textContent='?';toast('Nochmals ✕ drücken zum Löschen');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='✕'}},3000)}}
+});
+$('#attachF').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const r=byId(attachId);if(!f||!r)return;
+  try{toast('Wird abgelegt …');let blob=f,name=f.name;if(!/pdf/i.test(f.type)&&!/\.pdf$/i.test(f.name)){blob=await imgToPdf(f);name=name.replace(/\.[^.]+$/,'')+'.pdf'}
+    const p=await store.upload(`Rechnungen/${(r.dat||iso(new Date())).slice(0,4)}/${name}`,blob);(r.docs=r.docs||[]).push(p);render();await persist('Datei angehängt')}catch(err){toast('Upload fehlgeschlagen: '+err.message)}});
+
+// ---------- Dashboard ----------
+function renderHome(){
+  const R=D.rechnungen,open=R.filter(r=>r.status!=='bezahlt'),over=open.filter(r=>state(r)==='over'),mahn=open.filter(r=>r.stufe>0),soon=open.filter(r=>state(r)==='soon');
+  $('#hTotal').innerHTML='<span>CHF</span>'+esc(chf(sum(open)));$('#hSub').textContent=`${nR(open.length)} offen${mahn.length?', davon '+mahn.length+' gemahnt':''}`;
+  const l=sortedSaldi().pop(),rest=l?l.saldo-sum(open):null;
+  $('#hK').innerHTML=[kpi('r','Überfällig',nR(over.length),'CHF '+chf(sum(over))),kpi('m','Mit Mahnung',nR(mahn.length),'CHF '+chf(sum(mahn))),kpi('b','AEK Kontostand',l?'CHF '+chf(l.saldo):'noch offen',l?'Stand '+fd(l.datum):'unter AEK Konto notieren'),kpi(rest===null?'':rest<0?'r':'g','Nach Zahlung aller offenen',rest===null?'–':'CHF '+chf(rest),'Kontostand minus offen')].join('');
+  const urg=open.filter(r=>state(r)!=='open'||r.stufe>0).sort((a,b)=>(b.stufe-a.stufe)||(effDue(a)||'').localeCompare(effDue(b)||'')).slice(0,6);
+  $('#urgent').innerHTML=urg.length?urg.map(r=>`<button class="urow" data-id="${esc(r.id)}" data-a="edit"><b>${esc(r.kred)}</b><span class="a">${esc(chf(r.betrag))}</span><span>${dueBadge(r)} ${r.stufe?`<span class="badge r">${STUFE[r.stufe]}</span>`:''} ${fristBadge(r)}</span><span class="note">${esc(fd(r.due))}</span></button>`).join(''):'<div class="empty">Nichts Dringendes.</div>';
+  const now=new Date(),pm=new Date(now.getFullYear(),now.getMonth()-1,1),pk=`${pm.getFullYear()}-${String(pm.getMonth()+1).padStart(2,'0')}`,has=(D.konto.auszuege||[]).some(a=>a.monat===pk);
+  $('#homeKonto').innerHTML=`<div class="note">${esc(D.konto.name||'AEK Konto')}</div><div style="font-size:28px;font-weight:900;white-space:nowrap">${l?'CHF '+esc(chf(l.saldo)):'–'}</div><div class="note">${l?'Stand '+esc(fd(l.datum)):'Noch kein Kontostand notiert'}</div><div style="margin-top:10px"><span class="badge ${has?'g':'r'}">Auszug ${esc(MON[pm.getMonth()])} ${pm.getFullYear()}: ${has?'abgelegt':'fehlt'}</span></div>`;
+  $('#dOrt').textContent=store.online?'SharePoint › Finanzen › Intern › Sky Estates AG':'Vorschau: nur in diesem Browser. Live: SharePoint › Finanzen › Intern › Sky Estates AG';
+  $('#dStand').textContent=`${nR(R.length)}, ${(D.konto.saldi||[]).length} Kontostände, ${(D.konto.auszuege||[]).length} Kontoauszüge${D.updated?' · zuletzt gespeichert '+new Date(D.updated).toLocaleString('de-CH'):''}`;
+}
+
+// ---------- Bearbeiten (Detail) ----------
+function openSheet(el){el.classList.add('on');document.body.style.overflow='hidden'}
+function closeSheet(el){el.classList.remove('on');document.body.style.overflow=''}
+$$('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-close]'))closeSheet(s)}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.sheet.on').forEach(closeSheet)});
+function openDetail(id){
+  const r=byId(id);if(!r)return;const v=k=>esc(r[k]??'');
+  $('#detIn').innerHTML=`<div class="grab"></div><div class="sh"><h2>${esc(r.kred)}</h2><button class="x" data-close aria-label="Schliessen">×</button></div>
+  <div style="margin-bottom:12px">${dueBadge(r)} ${r.stufe&&r.status!=='bezahlt'?`<span class="badge r">${STUFE[r.stufe]}</span>`:''} ${fristBadge(r)}</div>
+  ${(r.docs||[]).map((p,i)=>`<button class="doc" data-doc="${i}">${ic.doc}<span>${esc(p.split('/').pop())}</span></button>`).join('')}
+  <form id="edF" style="margin-top:12px">
+   <div class="f"><label for="eKred">Kreditor</label><input id="eKred" value="${v('kred')}" required></div>
+   <div class="two"><div class="f"><label for="eBetrag">Betrag CHF</label><input id="eBetrag" inputmode="decimal" value="${esc(chf(r.betrag))}"></div><div class="f"><label for="eNr">Rg-Nr.</label><input id="eNr" value="${v('nr')}"></div></div>
+   <div class="f"><label for="eBetreff">Betreff</label><input id="eBetreff" value="${v('betreff')}"></div>
+   <div class="two"><div class="f"><label for="eDat">Rg-Datum</label><input id="eDat" type="date" value="${v('dat')}"></div><div class="f"><label for="eDue">Fälligkeit</label><input id="eDue" type="date" value="${v('due')}"></div></div>
+   <div class="two"><div class="f"><label for="eStufe">Mahnung</label><select id="eStufe">${STUFE.map((s,i)=>`<option value="${i}" ${+r.stufe===i?'selected':''}>${i?i+'. Mahnung':'–'}</option>`).join('')}</select></div><div class="f"><label for="eFrist">Frist</label><input id="eFrist" type="date" value="${v('frist')}"></div></div>
+   <div class="two"><div class="f"><label for="eKat">Kategorie</label><select id="eKat">${KAT.map(k=>`<option ${k===r.kat?'selected':''}>${esc(k)}</option>`).join('')}</select></div><div class="f"><label for="eObj">Objekt</label><input id="eObj" value="${v('obj')}"></div></div>
+   <div class="f"><label for="eIban">IBAN ${r.iban?`<button type="button" class="cpb" data-copy="${v('iban')}">kopieren</button>`:''}</label><input id="eIban" value="${v('iban')}"></div>
+   <div class="f"><label for="eRef">Referenz ${r.ref?`<button type="button" class="cpb" data-copy="${v('ref')}">kopieren</button>`:''}</label><input id="eRef" value="${v('ref')}"></div>
+   <div class="f"><label for="eBem">Bemerkungen</label><textarea id="eBem" rows="2">${v('bem')}</textarea></div>
+   <div class="btns"><button class="btn p">Speichern</button>${r.status==='bezahlt'?'<button type="button" class="btn" id="eUnpay">Wieder offen</button>':'<button type="button" class="btn g" id="ePay">✓ Bezahlt</button>'}<button type="button" class="btn" id="eAtt">📎 Datei</button></div>
+  </form>`;
+  openSheet($('#det'));const box=$('#detIn');
+  box.querySelectorAll('[data-doc]').forEach(b=>b.addEventListener('click',()=>openDoc(r.docs[b.dataset.doc])));
+  box.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('Kopiert')}catch(e){toast('Kopieren nicht möglich')}}));
+  box.querySelector('#edF').addEventListener('submit',async e=>{e.preventDefault();Object.assign(r,{kred:$('#eKred').value.trim()||r.kred,betrag:num($('#eBetrag').value),nr:$('#eNr').value.trim(),betreff:$('#eBetreff').value.trim(),dat:$('#eDat').value,due:$('#eDue').value,stufe:+$('#eStufe').value,frist:$('#eFrist').value,kat:$('#eKat').value,obj:$('#eObj').value.trim(),iban:$('#eIban').value.trim(),ref:$('#eRef').value.trim(),bem:$('#eBem').value.trim()});closeSheet($('#det'));render();await persist('Gespeichert')});
+  box.querySelector('#ePay')?.addEventListener('click',async()=>{r.status='bezahlt';r.paidAt=iso(new Date());closeSheet($('#det'));render();await persist('Als bezahlt markiert')});
+  box.querySelector('#eUnpay')?.addEventListener('click',async()=>{r.status='offen';delete r.paidAt;closeSheet($('#det'));render();await persist('Wieder offen')});
+  box.querySelector('#eAtt').addEventListener('click',()=>{attachId=r.id;closeSheet($('#det'));$('#attachF').click()});
+}
+async function openDoc(path){
+  let w=null;if(store.online)w=window.open('','_blank');
+  try{const b=await store.file(path);const u=URL.createObjectURL(b.type?b:new Blob([b],{type:'application/pdf'}));if(w)w.location=u;else if(!window.open(u,'_blank')){const a=document.createElement('a');a.href=u;a.download=path.split('/').pop();a.click()}}
+  catch(e){if(w)w.close();toast(e.message||'PDF kann nicht geöffnet werden')}
+}
+
+// ---------- Erfassen: Scan, Drag & Drop, QR-Rechnung ----------
+function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
+function toCanvas(img,rot=0,max=2000){let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;const k=Math.min(1,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+  const c=document.createElement('canvas'),r90=rot%180!==0;c.width=r90?h:w;c.height=r90?w:h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);x.drawImage(img,-w/2,-h/2,w,h);return c}
+function enhance(src){const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);
+  const d=x.getImageData(0,0,c.width,c.height),p=d.data,hist=new Uint32Array(256);for(let i=0;i<p.length;i+=4){const g=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)|0;p[i]=g;hist[g]++}
+  let lo=0,hi=255,tot=p.length/4,acc=0;for(;lo<255;lo++){acc+=hist[lo];if(acc>tot*.02)break}acc=0;for(;hi>0;hi--){acc+=hist[hi];if(acc>tot*.25)break}
+  const sc=255/Math.max(30,hi-lo);for(let i=0;i<p.length;i+=4){let v=(p[i]-lo)*sc;v=v>255?255:v<0?0:v;p[i]=p[i+1]=p[i+2]=v}x.putImageData(d,0,0);return c}
+async function imgToPdf(file){const img=await loadImg(URL.createObjectURL(file));const c=enhance(toCanvas(img));const{jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});const k=Math.min(198/c.width,285/c.height);d.addImage(c.toDataURL('image/jpeg',.75),'JPEG',(210-c.width*k)/2,(297-c.height*k)/2,c.width*k,c.height*k);return d.output('blob')}
+function readQR(c){if(!window.jsQR)return null;
+  const H=c.height,W=c.width,tries=[[0,0,W,H,1400],[0,Math.round(H*.5),W,Math.round(H*.5),1800],[0,Math.round(H*.6),Math.round(W*.6),Math.round(H*.4),1400]];
+  for(const[x0,y0,w,h,m] of tries){const k=Math.min(1,m/Math.max(w,h)),t=document.createElement('canvas');t.width=Math.round(w*k);t.height=Math.round(h*k);const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,x0,y0,w,h,0,0,t.width,t.height);
+    const d=x.getImageData(0,0,t.width,t.height),q=jsQR(d.data,t.width,t.height,{inversionAttempts:'dontInvert'});if(q&&/^SPC/.test(q.data))return q.data}
+  return null}
+function parseSPC(s){const L=s.split(/\r?\n/);if(L[0]!=='SPC')return null;const g=i=>(L[i]||'').trim();return{iban:g(3).replace(/(.{4})/g,'$1 ').trim(),kred:g(5),betrag:g(18),ref:g(28),msg:g(29),bill:g(31)}}
+async function pdfPages(file){const buf=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:buf}).promise;const out=[];let text='';
+  for(let i=1;i<=Math.min(pdf.numPages,12);i++){const pg=await pdf.getPage(i),vp=pg.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;out.push(c);
+    try{const tc=await pg.getTextContent();text+=tc.items.map(t=>t.str).join(' ')+'\n'}catch(e){}}
+  return{canvases:out,text}}
+async function addFiles(files){
+  for(const f of files){
+    try{
+      if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){const{canvases,text}=await pdfPages(f);canvases.forEach((c,i)=>pages.push({canvas:c,rot:0,fromPdf:f,text:i===0?text:''}))}
+      else{const img=await loadImg(URL.createObjectURL(f));pages.push({img,rot:0})}
+    }catch(e){toast('Datei konnte nicht gelesen werden: '+f.name)}
+  }
+  renderPages();autoFill()}
+function pageCanvas(p){if(p.img){const c=toCanvas(p.img,p.rot);return $('#enh').checked?enhance(c):c}return p.rot?toCanvas(p.canvas,p.rot,2400):p.canvas}
+function renderPages(){
+  $('#pages').innerHTML='';
+  pages.forEach((p,i)=>{p.out=pageCanvas(p);const d=document.createElement('div');d.className='pg';const im=new Image();im.src=p.out.toDataURL('image/jpeg',.5);im.alt='Seite '+(i+1);d.append(im);
+    d.insertAdjacentHTML('beforeend',`<span class="n">${i+1}</span><div class="ctl"><button type="button" data-rot="${i}" aria-label="Drehen">⟳</button><button type="button" data-rm="${i}" aria-label="Entfernen">✕</button></div>`);$('#pages').append(d)});
+  updName()}
+let qrDone=false;
+function autoFill(){
+  if(!qrDone)for(const p of pages){const raw=readQR(p.out||pageCanvas(p));const q=raw&&parseSPC(raw);if(!q)continue;qrDone=true;
+    if(q.kred&&!$('#fKred').value)$('#fKred').value=q.kred;if(q.betrag&&!$('#fBetrag').value)$('#fBetrag').value=Number(q.betrag).toFixed(2);if(q.iban)$('#fIban').value=q.iban;if(q.ref)$('#fRef').value=q.ref;if(q.msg&&!$('#fBetreff').value)$('#fBetreff').value=q.msg;
+    const nr=(q.msg+' '+q.bill).match(/(?:Rg|Rechnung|Rechnungs-?Nr\.?)\s*[:.]?\s*([A-Za-z0-9-]{3,})/i);if(nr&&!$('#fNr').value)$('#fNr').value=nr[1];
+    const prev=D.rechnungen.find(r=>r.kred===q.kred);if(prev)$('#fKat').value=prev.kat;
+    const dup=D.rechnungen.find(r=>r.kred===q.kred&&Math.abs(r.betrag-num(q.betrag))<.01);
+    $('#qrInfo').innerHTML=`<div class="qr">✓ QR-Rechnung erkannt: ${esc(q.kred||'Kreditor')} · ${q.betrag?'CHF '+esc(chf(q.betrag)):'ohne Betrag'}</div>${dup?`<div class="qr" style="background:var(--orange-bg);color:var(--orange)">Achtung: ${esc(dup.kred)} über CHF ${esc(chf(dup.betrag))} ist schon erfasst (${dup.status==='bezahlt'?'bezahlt':'offen'}). Bei einer Mahnung besser beim bestehenden Eintrag 📎 anhängen.</div>`:''}`;break}
+  const t=pages.map(p=>p.text||'').join(' ');
+  if(t&&!$('#fBetrag').value){const m=t.match(/(?:Total|Betrag|zahlbar|Rechnungsbetrag)[^0-9]{0,30}(\d{1,3}(?:['’]\d{3})*[.,]\d{2})/i);if(m)$('#fBetrag').value=num(m[1]).toFixed(2)}
+  if(t&&/mahnung/i.test(t)&&$('#fStufe').value==='0'){const m=t.match(/(\d)\.\s*Mahnung/i);$('#fStufe').value=m?Math.min(3,+m[1]):'1'}
+  updName()}
+$('#pages').addEventListener('click',e=>{const r=e.target.dataset.rot,m=e.target.dataset.rm;if(r!==undefined){pages[r].rot=(pages[r].rot+90)%360;renderPages()}if(m!==undefined){pages.splice(m,1);if(!pages.length){qrDone=false;$('#qrInfo').innerHTML=''}renderPages()}});
+$('#cam').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});
+$('#gal').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});
+$('#enh').addEventListener('change',renderPages);
+const dz=$('#drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('hot')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('hot')}));
+dz.addEventListener('drop',e=>addFiles([...e.dataTransfer.files]));
+document.addEventListener('dragover',e=>{if($('#erf').classList.contains('on'))e.preventDefault()});
+document.addEventListener('drop',e=>{if($('#erf').classList.contains('on')&&!e.target.closest('#drop')){e.preventDefault();addFiles([...e.dataTransfer.files])}});
+document.addEventListener('paste',e=>{if(!$('#erf').classList.contains('on'))return;const fs=[...(e.clipboardData?.files||[])];if(fs.length)addFiles(fs)});
+$('#fKat').innerHTML=KAT.map(k=>`<option>${esc(k)}</option>`).join('');
+const formRec=()=>({kred:$('#fKred').value.trim(),betrag:num($('#fBetrag').value),nr:$('#fNr').value.trim(),betreff:$('#fBetreff').value.trim(),dat:$('#fDat').value,due:$('#fDue').value,stufe:+$('#fStufe').value,frist:$('#fFrist').value,kat:$('#fKat').value,obj:$('#fObj').value.trim(),iban:$('#fIban').value.trim(),ref:$('#fRef').value.trim(),bem:$('#fBem').value.trim()});
+function updName(){const f=formRec();$('#fName').textContent=pages.length?`Ablage: Rechnungen/${(f.dat||iso(new Date())).slice(0,4)}/${fileName(f)}`:'Noch kein Dokument. Ohne Dokument wird nur der Eintrag gespeichert.'}
+$('#erfF').addEventListener('input',updName);
+$('#fKred').addEventListener('change',()=>{const prev=D.rechnungen.find(r=>r.kred===$('#fKred').value);if(prev){$('#fKat').value=prev.kat;if(!$('#fIban').value)$('#fIban').value=prev.iban||''}updName()});
+function resetErf(){pages=[];qrDone=false;$('#erfF').reset();$('#qrInfo').innerHTML='';const d=new Date();$('#fDat').value=iso(d);d.setDate(d.getDate()+30);$('#fDue').value=iso(d);renderPages()}
+$('#erfReset').addEventListener('click',resetErf);
+const prog=v=>{$('#erfProg').hidden=false;$('#erfProg i').style.width=Math.round(v*100)+'%'};
+async function buildPdf(r){
+  const src=pages[0].fromPdf;if(src&&pages.every(p=>p.fromPdf===src&&!p.rot))return src;
+  const{jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4',compress:true});const W=210,H=297,m=6;
+  for(let i=0;i<pages.length;i++){const c=pages[i].out||pageCanvas(pages[i]);if(i)doc.addPage();const k=Math.min((W-2*m)/c.width,(H-2*m)/c.height),w=c.width*k,h=c.height*k;
+    doc.addImage(c.toDataURL('image/jpeg',.72),'JPEG',(W-w)/2,(H-h)/2,w,h,undefined,'FAST');prog((i+1)/pages.length*.6);await new Promise(s=>setTimeout(s,0))}
+  doc.setProperties({title:`${r.kred} ${r.betreff||''} CHF ${chf(r.betrag)}`,subject:r.kat,author:'Sky Estates AG'});return doc.output('blob')}
+$('#erfF').addEventListener('submit',async e=>{
+  e.preventDefault();const f=formRec();if(!f.kred||!f.betrag){toast('Kreditor und Betrag ausfüllen');return}
+  const btn=$('#erfSave');btn.disabled=true;prog(.05);
+  try{
+    const docs=[];
+    if(pages.length){const blob=await buildPdf(f);if(blob.size>4.3e6&&store.mode==='cloud')throw new Error('PDF ist grösser als 4 MB. Bitte weniger Seiten oder kleinere Fotos.');prog(.7);docs.push(await store.upload(`Rechnungen/${(f.dat||iso(new Date())).slice(0,4)}/${fileName(f)}`,blob))}
+    D.rechnungen.push({...f,id:'r'+Date.now().toString(36),status:'offen',created:new Date().toISOString(),docs});
+    prog(.9);await persist(docs.length?(store.online?'Gespeichert und in SharePoint abgelegt':'Gespeichert (Vorschau)'):'Gespeichert');prog(1);
+    resetErf();render();go('offen');
+  }catch(err){toast(err.message)}finally{btn.disabled=false;setTimeout(()=>$('#erfProg').hidden=true,600)}
+});
+
+// ---------- AEK Konto ----------
+function renderKonto(){
+  const K=D.konto;$('#kontoT').textContent=K.name||'AEK Konto';$('#kontoSub').textContent='Aktueller Kontostand'+(K.iban?' · '+K.iban:'');
+  const S=sortedSaldi(),l=S[S.length-1],p=S[S.length-2];
+  $('#saldoBig').textContent=l?'CHF '+chf(l.saldo):'Noch kein Kontostand';$('#saldoBig').style.fontSize=l?'':'24px';
+  $('#saldoDate').textContent=l?'Stand '+fd(l.datum)+(p?` · ${l.saldo-p.saldo>=0?'+':''}${chf(l.saldo-p.saldo)} seit ${fd(p.datum)}`:''):'Den ersten Kontostand im Formular notieren.';
+  $('#saldoRows').innerHTML=S.length?[...S].reverse().map(s=>`<tr><td>${esc(fd(s.datum))}</td><td class="n">${esc(chf(s.saldo))}</td><td>${esc(s.notiz||'')}</td><td class="n"><button class="rm" data-rms="${esc(s.id)}" aria-label="Eintrag löschen">×</button></td></tr>`).join(''):'<tr><td colspan="4" class="note" style="padding:14px 8px">Noch keine Einträge.</td></tr>';
+  drawSaldo(S);
+  const ys=new Set([new Date().getFullYear(),year,...(K.auszuege||[]).map(a=>+a.monat.slice(0,4))]);$('#year').innerHTML=[...ys].sort((a,b)=>b-a).map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('');
+  const now=new Date(),cur=now.getFullYear()*12+now.getMonth();
+  $('#months').innerHTML=MON.map((m,i)=>{const key=`${year}-${String(i+1).padStart(2,'0')}`,a=(K.auszuege||[]).find(x=>x.monat===key),fut=year*12+i>=cur;
+    return`<button class="mo ${a?'ok':fut?'fut':'miss'}" data-mo="${key}"><b>${m}</b><small>${a?'✓ abgelegt':fut?'noch nicht fällig':'fehlt'}</small></button>`}).join('');
+}
+let saldoData=[];const svg=$('#saldoSvg');
+function drawSaldo(S){saldoData=S;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  if(S.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" fill="#97a3b3" font-size="14" text-anchor="middle">Verlauf erscheint ab zwei Einträgen</text>`;return}
+  const xs=S.map(p=>pd(p.datum).getTime()),ys=S.map(p=>p.saldo),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(...ys)*1.08||1,pl=8,pr=8,pt=12,pb=22;
+  const X=t=>pl+(t-x0)/(x1-x0||1)*(W-pl-pr),Y=v=>pt+(1-(v-y0)/(y1-y0||1))*(H-pt-pb);
+  const pts=S.map((p,i)=>`${X(xs[i]).toFixed(1)},${Y(ys[i]).toFixed(1)}`);
+  svg.innerHTML=`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f73c4" stop-opacity=".45"/><stop offset="1" stop-color="#2f73c4" stop-opacity="0"/></linearGradient></defs>
+  <line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="#262d3a"/>
+  <polygon points="${X(xs[0])},${Y(y0)} ${pts.join(' ')} ${X(xs[xs.length-1])},${Y(y0)}" fill="url(#sg)"/>
+  <polyline points="${pts.join(' ')}" fill="none" stroke="#6aa8ff" stroke-width="2.5" stroke-linejoin="round"/>
+  ${S.map((p,i)=>`<circle cx="${X(xs[i])}" cy="${Y(ys[i])}" r="3.5" fill="#6aa8ff"><title>${esc(fd(p.datum))}: CHF ${esc(chf(p.saldo))}</title></circle>`).join('')}
+  <text x="${pl}" y="${H-4}" fill="#97a3b3" font-size="12">${esc(fd(S[0].datum))}</text><text x="${W-pr}" y="${H-4}" fill="#97a3b3" font-size="12" text-anchor="end">${esc(fd(S[S.length-1].datum))}</text>`}
+const saldoRO=new ResizeObserver(()=>drawSaldo(saldoData));saldoRO.observe(svg);
+$('#saldoF').addEventListener('submit',async e=>{e.preventDefault();if(!$('#sDat').value||$('#sBetrag').value===''){toast('Datum und Saldo ausfüllen');return}
+  (D.konto.saldi=D.konto.saldi||[]).push({id:'s'+Date.now().toString(36),datum:$('#sDat').value,saldo:num($('#sBetrag').value),notiz:$('#sNote').value.trim()});$('#sBetrag').value='';$('#sNote').value='';render();await persist('Kontostand gespeichert')});
+$('#saldoRows').addEventListener('click',async e=>{const id=e.target.dataset.rms;if(!id)return;if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='?';e.target.style.color='var(--red)';return}D.konto.saldi=D.konto.saldi.filter(s=>s.id!==id);render();await persist('Eintrag gelöscht')});
+$('#year').addEventListener('change',e=>{year=+e.target.value;renderKonto()});
+$('#kontoEdit').addEventListener('click',()=>{$('#kName').value=D.konto.name||'';$('#kIban').value=D.konto.iban||'';openSheet($('#kontoSheet'))});
+$('#kontoF').addEventListener('submit',async e=>{e.preventDefault();D.konto.name=$('#kName').value.trim()||'AEK Konto';D.konto.iban=$('#kIban').value.trim();closeSheet($('#kontoSheet'));render();await persist('Konto gespeichert')});
+async function saveAuszug(monat,file){
+  try{const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);const blob=isPdf?file:await imgToPdf(file);
+    toast('Wird abgelegt …');
+    const p=await store.upload(`AEK Kontoauszüge/${monat.slice(0,4)}/${monat}_${slug(D.konto.name||'AEK')}_Kontoauszug.pdf`,blob);
+    D.konto.auszuege=(D.konto.auszuege||[]).filter(a=>a.monat!==monat);D.konto.auszuege.push({monat,path:p,uploaded:new Date().toISOString()});
+    render();await persist('Auszug '+MON[+monat.slice(5)-1]+' abgelegt');
+    if(isPdf){try{const{text}=await pdfPages(file);const m=[...text.matchAll(/(?:Schlusssaldo|Neuer\s+Saldo|Saldo\s+per|Saldo)[^0-9-]{0,40}(-?\d{1,3}(?:['’]\d{3})*[.,]\d{2})/gi)].pop();
+      if(m){const[y,mm]=monat.split('-').map(Number);$('#sDat').value=iso(new Date(y,mm,0));$('#sBetrag').value=num(m[1]).toFixed(2);$('#sNote').value='Schlusssaldo Auszug '+MON[mm-1];$('#saldoF').scrollIntoView({behavior:'smooth',block:'center'});toast('Saldo aus dem Auszug übernommen. Bitte prüfen und speichern.')}}catch(e){}}
+  }catch(e){toast('Upload fehlgeschlagen: '+e.message)}}
+$('#months').addEventListener('click',e=>{const b=e.target.closest('[data-mo]');if(!b)return;const a=(D.konto.auszuege||[]).find(x=>x.monat===b.dataset.mo);if(a){openDoc(a.path);return}moTarget=b.dataset.mo;$('#moFile').click()});
+$('#moFile').addEventListener('change',e=>{const f=e.target.files[0];if(f&&moTarget)saveAuszug(moTarget,f);e.target.value=''});
+$('#months').addEventListener('dragover',e=>{const b=e.target.closest('[data-mo]');if(b){e.preventDefault();$$('.mo.hot').forEach(x=>x.classList.remove('hot'));b.classList.add('hot')}});
+$('#months').addEventListener('dragleave',e=>{e.target.closest?.('[data-mo]')?.classList.remove('hot')});
+$('#months').addEventListener('drop',e=>{const b=e.target.closest('[data-mo]');if(!b)return;e.preventDefault();b.classList.remove('hot');const f=e.dataTransfer.files[0];if(f)saveAuszug(b.dataset.mo,f)});
+
+// ---------- Daten ----------
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-csv]');if(!b)return;const w=b.dataset.csv;
+  const rows=D.rechnungen.filter(r=>w==='alle'||(w==='offen'?r.status!=='bezahlt':r.status==='bezahlt'));
+  const h=['Rg-Datum','Rg-Nr.','Kreditor','Betrag CHF','Betreff','Fälligkeit','Mahnstufe','Frist','Status','Bezahlt am','Kategorie','Objekt','IBAN','Referenz','Bemerkungen','Dokumente'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const lines=rows.map(r=>[fd(r.dat),r.nr,r.kred,Number(r.betrag).toFixed(2),r.betreff,fd(r.due),r.stufe||'',r.frist?fd(r.frist):'',r.status,r.paidAt?fd(r.paidAt):'',r.kat,r.obj,r.iban,r.ref,r.bem,(r.docs||[]).join(' | ')].map(q).join(';'));
+  dl(new Blob(['﻿'+[h.map(q).join(';'),...lines].join('\r\n')],{type:'text/csv'}),`SkyEstates_Rechnungen_${w}_${iso(new Date())}.csv`)});
+$('#bak').addEventListener('click',()=>dl(new Blob([JSON.stringify(D,null,2)],{type:'application/json'}),`SkyEstates_Sicherung_${iso(new Date())}.json`));
+$('#imp').addEventListener('change',async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d||!Array.isArray(d.rechnungen))throw 0;const ids=new Set(D.rechnungen.map(r=>r.id));d.rechnungen.forEach(r=>{if(r&&r.id&&r.kred&&!ids.has(r.id))D.rechnungen.push(r)});render();await persist('Sicherung geladen')}catch(_){toast('Datei ist keine gültige Sicherung')}e.target.value=''});
+
+// ---------- Start ----------
+function migrate(d){d.rechnungen=d.rechnungen||[];d.konto=d.konto||{name:'AEK Bank 1826',saldi:[],auszuege:[]};
+  for(const r of d.rechnungen){const s=SEED.rechnungen.find(x=>x.id===r.id);if(s){for(const k of['betreff','frist','bem'])if(r[k]===undefined)r[k]=s[k];if(r.id==='seed-hunziker'&&r.due==='2026-12-14')r.due=s.due;}
+    if(r.betreff===undefined)r.betreff=r.art||'';if(r.bem===undefined)r.bem=r.note||'';if(r.stufe===undefined)r.stufe=0;delete r.art;delete r.note}
+  return d}
+(async()=>{
+  $('#sDat').value=iso(new Date());resetErf();
+  await store.init();$('#login').hidden=true;$('#app').hidden=false;setSync('busy');
+  try{D=await store.load()}catch(e){toast('Laden fehlgeschlagen: '+e.message)}
+  if(!D){D=JSON.parse(JSON.stringify(SEED));try{await store.save(D)}catch(e){}}
+  D=migrate(D);setSync('ok');
+  if(!store.online)$('#cfgBanner').innerHTML='<div class="banner">⚠️ Vorschau: Daten bleiben nur in diesem Browser. Sobald das Portal auf Netlify mit SharePoint verbunden ist, wird alles im Ordner Finanzen › Intern › Sky Estates AG gespeichert.</div>';
+  render();const h=location.hash.slice(1);go(SECS.includes(h)?h:'offen');
+  window.addEventListener('focus',async()=>{if(!store.online||$$('.sheet.on').length||document.activeElement?.closest?.('table.rg'))return;try{const n=await store.load();if(n&&n.updated!==D.updated){D=migrate(n);render()}}catch(e){}});
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
