@@ -13,6 +13,8 @@
 
 import crypto from 'node:crypto';
 import { getStore } from '@netlify/blobs';
+import fs from 'node:fs/promises';
+import nodePath from 'node:path';
 
 const env = (k, d = '') => (process.env[k] || d).trim();
 const BASE = () => env('SP_BASE_FOLDER', 'Intern/Sky Estates AG').replace(/^\/+|\/+$/g, '');
@@ -122,7 +124,13 @@ const nb = {
   },
   async file(rel) {
     const path = safe(rel); if (path.startsWith('_Portal/')) return null;
-    return await blobs().get(path, { type: 'arrayBuffer' });
+    const ab = await blobs().get(path, { type: 'arrayBuffer' });
+    if (ab || path.includes('/')) return ab;
+    // Start-Rechnungen: liegen der Funktion bei (nicht öffentlich) und werden beim ersten Öffnen übernommen
+    for (const dir of [nodePath.resolve('seed'), nodePath.resolve(process.cwd(), 'seed'), new URL('../../seed', import.meta.url).pathname]) {
+      try { const buf = await fs.readFile(nodePath.join(dir, path)); await blobs().set(path, buf); return buf; } catch (e) {}
+    }
+    return null;
   },
   async list(rel) {
     const pre = safe(rel); const { blobs: items } = await blobs().list({ prefix: pre ? pre + '/' : '' });

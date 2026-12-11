@@ -4,6 +4,7 @@
 
 [functions]
   node_bundler = "esbuild"
+  included_files = ["seed/*.pdf"]
 
 [[headers]]
   for = "/*"
@@ -17,3 +18,10 @@
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+# Start-PDFs nur über die Serverfunktion (mit Anmeldung), nie direkt
+[[redirects]]
+  from = "/seed/*"
+  to = "/404"
+  status = 404
+  force = true
